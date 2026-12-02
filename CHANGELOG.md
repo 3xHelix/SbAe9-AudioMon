@@ -5,6 +5,20 @@ Blaster AE-9. A debugging companion to
 [SbAe9-Drv](https://github.com/3xHelix/SbAe9-Drv) and
 [SbAe9-SBC](https://github.com/3xHelix/SbAe9-SBC).
 
+## 0.5.1 (unreleased)
+
+For driver 0.14, which gives the AE-7 an optical out.
+
+### Changed
+
+- SbAe9-Kit 0.3.14: the AE-7 has an optical out (PCM 4, "AE-7 Optical Out"),
+  so on driver 0.14 an AE-7 gets the Optical Out meter too: Output, Optical
+  Out, What U Hear and Mic / Aux. The AE-9 is unchanged.
+- The meters' hover text follows the card: on an AE-7 it names the AE-7's
+  devices (`hw:AE7,N`), the optical out's rates (44.1-192 kHz, silent while
+  Direct Mode plays 44.1 or 88.2 kHz) and its Mic / Line-In input select. On
+  an AE-9 it reads as before.
+
 ## 0.5.0 (2026-11-25)
 
 For [driver 0.13.0](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.13.0),

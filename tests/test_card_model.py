@@ -75,7 +75,8 @@ class Detection(unittest.TestCase):
         support.sound_tree(*cards)
         self.assertEqual((core.card().id, core.card().short), ("Studio", "AE-7"))
         self.assertEqual(core.card_id(), "Studio")
-        self.assertEqual([k for k, *_ in monitor.card_taps(core.card())], ["monitor", "wuh", "mic"])
+        self.assertEqual([k for k, *_ in monitor.card_taps(core.card())],
+                         ["monitor", "optical_out", "wuh", "mic"])
 
     def test_only_our_driver_is_asked(self):
         asked = []

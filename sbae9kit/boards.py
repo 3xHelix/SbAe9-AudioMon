@@ -106,21 +106,24 @@ MODELS = {
         "speaker_setup": True, "dsp_rates": None, "direct_rates": None,
         "direct_channels": None, "mic_rates": None, "whu_rates": None, "formats": None}),
     "ae7": Model("ae7", "AE-7", "Sound Blaster AE-7", "AE7", "ae7", (0x0081,), True,
-                 provisional=True, features={     # driver kit 11 (ae7-k11); confirm on 0.13.0
+                 provisional=True, features={     # driver 0.14 (kit 14); speaker setup and optical untested
         "head_unit": False, "optical_in": False, "direct_51": False,
         "dsd": False,                     # the driver has no DSD
         "hp_gain": "software", "hp_gain_names": _SW_GAIN, "dsp_51_analog": True,
-        "optical_out_max": None,          # the driver has no optical out (the board does)
+        "optical_out_max": 192000,        # PCM 4, "AE-7 Optical Out", 16/24-bit; silent
+                                          # while Direct Mode plays 44.1 / 88.2 kHz (AE-7 only)
         "dac_filters": 3,
         "dac_filter_names": ("Fast Roll Off", "Slow Roll Off", "Minimum Phase"),
         "lighting": False,
-        "encoder": False,                 # no encoder PCM (it rides the optical)
+        "encoder": False,                 # no Dolby / DTS encoder yet (needs 6-channel What
+                                          # U Hear): gate on this, not on PCM 4 existing
         "aux_in": False, "line_in": True, "input_select": True, "front_mic": False,
-        "speaker_setup": False,
-        "dsp_rates": (48000,),            # stereo and 5.1
+        "speaker_setup": True,            # levels cut only (max 0 dB): read the control's range
+        "dsp_rates": (44100, 48000, 88200, 96000),   # 48 kHz only at the driver's test levels
         "direct_rates": (44100, 48000, 88200, 96000, 192000, 384000),   # no 176.4
         "direct_channels": 2,
-        "mic_rates": (44100, 48000, 96000),
+        "mic_rates": (44100, 48000, 96000),   # checked; the driver also offers 16 and 88.2
+                                              # kHz (test rates), 48 only with CrystalVoice on
         "whu_rates": (44100, 48000),
         "formats": ("S32_LE",)}),
     "ae5": Model("ae5", "AE-5", "Sound Blaster AE-5", "AE5", "ae5", (0x0051, 0x0191), False,

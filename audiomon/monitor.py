@@ -150,6 +150,27 @@ DETAILS = {
                 "on 0.10.1 with config/ae9-rear-rca-in.conf).",
 }
 
+# Where an AE-7 differs (driver 0.14+: optical out on PCM 4; no head unit).
+DETAILS_AE7 = {
+    "monitor": "What PipeWire sends to the AE-7's main output (hw:AE7,0).",
+    "optical_out": "What PipeWire sends to the separate optical output (hw:AE7,4: "
+                   "alsa_output.pci-….optical_out, \"AE-7 Optical Out\", driver 0.14+). Its own stream, "
+                   "44.1-192 kHz, stereo, no SBX or EQ; silent while Direct Mode plays 44.1 or 88.2 kHz. "
+                   "While nothing plays to it, the optical jack carries the main output (Optical Out "
+                   "Mirror on) or stays silent (mirror off), and this meter reads silence.",
+    "mic": "The AE-7's mic / line-in input (alsa_input.pci-…analog-stereo): the driver's "
+           "\"Multipurpose Input Select\" picks Microphone or Line-In.",
+}
+
+
+def details(key, card=None):
+    """The hover text for a meter, for `card` (an sbae9kit Card; None: the AE-9's)."""
+    if card is None or card.key == "ae9":
+        return DETAILS[key]
+    if card.key == "ae7" and key in DETAILS_AE7:
+        return DETAILS_AE7[key]
+    return DETAILS[key].replace("hw:AE9,", f"hw:{card.id},").replace("AE-9", card.short)
+
 
 # PipeWire's sample format -> the bit depth it carries.
 FORMAT_BITS = {"S16": 16, "S24": 24, "S32": 32, "F32": 32, "F64": 64}
@@ -321,7 +342,7 @@ class AE9View(QWidget):
             passive = self.let_idle and key in ("monitor", "optical_out")
             p = MeterPanel(SHORT_NAMES[key], node_name, 2, passive=passive,
                            node_label=title, keep=onesided.KEEP if key in ("monitor", "wuh") else 0,
-                           tooltip=f"{title}\n{DETAILS[key]}\nmeter node: {node_name}")
+                           tooltip=f"{title}\n{details(key, self.card)}\nmeter node: {node_name}")
             p.note = "searching…"
             self.fixed[key] = p
             row.addWidget(p)

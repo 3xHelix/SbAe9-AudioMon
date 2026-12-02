@@ -5,6 +5,8 @@ exactly as before; an AE-7 gets only the meters its PCMs allow."""
 
 import unittest
 
+from PySide6.QtWidgets import QLabel
+
 import support
 from sbae9kit import testing
 from audiomon import core, driverstate, monitor
@@ -32,7 +34,8 @@ class Detection(unittest.TestCase):
         self.assertEqual(core.card_short(), "AE-7")
         self.assertEqual(core.card_name(), "Sound Blaster AE-7")
         taps = self.taps()
-        self.assertEqual(list(taps), ["monitor", "wuh", "mic"])   # no optical out, optical in or rear RCA in
+        self.assertEqual(list(taps), ["monitor", "optical_out", "wuh", "mic"])   # driver 0.14: optical out; no optical / rear RCA in
+        self.assertEqual(taps["optical_out"], "AE-7 Optical Out (monitor)")
         self.assertEqual(taps["monitor"], "AE-7 Output (monitor)")
         self.assertEqual(taps["mic"], "AE-7 Mic / Aux")                          # no head unit
         self.assertEqual(driverstate.card_proc(), "/proc/asound/AE7")
@@ -66,6 +69,29 @@ class Detection(unittest.TestCase):
             driverstate.HW_PARAMS = saved
 
 
+class Tooltips(unittest.TestCase):
+    def tearDown(self):
+        support.sound_tree(testing.AE9_CARD)
+
+    def test_ae9_unchanged(self):
+        support.sound_tree(testing.AE9_CARD)
+        for key in monitor.DETAILS:
+            self.assertEqual(monitor.details(key, core.card()), monitor.DETAILS[key])
+            self.assertEqual(monitor.details(key), monitor.DETAILS[key])     # no card: as before
+
+    def test_ae7(self):
+        support.sound_tree(testing.AE7_CARD)
+        card = core.card()
+        for key in monitor.DETAILS:
+            text = monitor.details(key, card)
+            self.assertNotIn("AE-9", text, key)
+            self.assertNotIn("hw:AE9", text, key)
+        self.assertIn("hw:AE7,4", monitor.details("optical_out", card))
+        self.assertIn("44.1 or 88.2 kHz", monitor.details("optical_out", card))
+        self.assertIn("Multipurpose Input Select", monitor.details("mic", card))
+        self.assertIn("hw:AE7,2", monitor.details("wuh", card))
+
+
 class OnAnAE9(MonitorTest):
     def test_window_unchanged(self):
         self.assertEqual(self.win.windowTitle(), "SbAe9-AudioMon — AE-9")
@@ -84,8 +110,11 @@ class OnAnAE7(MonitorTest):
     def test_named_and_metered_as_an_ae7(self):
         process(300)
         self.assertEqual(self.win.windowTitle(), "SbAe9-AudioMon — AE-7")
-        self.assertEqual(list(self.view.fixed), ["monitor", "wuh", "mic"])
+        self.assertEqual(list(self.view.fixed), ["monitor", "optical_out", "wuh", "mic"])
         self.assertIn("AE-7 Output (monitor): found", self.log_text())
+        self.assertIn("AE-7 Optical Out (monitor): found", self.log_text())
+        tips = [w.toolTip() for w in self.view.fixed["optical_out"].findChildren(QLabel)]
+        self.assertTrue(any("hw:AE7,4" in t for t in tips))
         self.assertNotIn("Rear RCA", self.log_text())
 
 
