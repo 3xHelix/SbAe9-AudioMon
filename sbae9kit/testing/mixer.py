@@ -2,8 +2,11 @@
 """FakeMixer: the AE-9's ALSA mixer controls, for control apps' tests.
 
 Stands in for sbae9kit.mixer.Mixer. It starts from a snapshot of the real
-card's controls (fixtures/ae9_controls.json: driver 0.6.8, names, types,
-ranges, enum items, values, inactive flags) and behaves like the real thing
+card's controls (names, types, ranges, enum items, values and inactive
+flags): by default driver 0.6.8's 36 (CONTROLS); with FakeMixer(live=True),
+the whole card as the driver has it today (LIVE_CONTROLS, 75 controls on
+testing.DRIVER_VERSION, with the driver's Direct Mode / SBX rule). It
+behaves like the real thing
 as far as an app can see: writes are logged and come back as change events
 through a pipe, changes made "elsewhere" (the head-unit knob, alsamixer, the
 driver) arrive the same way, and inactive controls still read and write.
@@ -18,9 +21,36 @@ from .. import mixer as alsa
 from . import fixture_path
 
 
-def load_controls(name="ae9_controls.json"):
+CONTROLS = "ae9_controls.json"                # driver 0.6.8: the default, as before 0.4.0
+LIVE_CONTROLS = "ae9_controls_live.json"      # the whole card today (testing.DRIVER_VERSION):
+                                              # FakeMixer(live=True)
+
+
+def load_controls(name=CONTROLS):
     with open(fixture_path(name)) as f:
         return json.load(f)
+
+
+# The driver's two-stage rule for its DSP controls (creative_ae9_fx.c,
+# fx_update_active(), as in Windows): Direct Mode off makes SBX and the speaker
+# controls usable; SBX on (with Direct Mode off) makes the effects and EQ usable.
+# The rest are inactive: greyed out, writes kept for later. SBX itself is locked
+# while Direct Mode is on: a write is refused and the value snaps back.
+DIRECT = "Direct Mode Switch"
+SBX = "SBX Switch"
+SPEAKER_PREFIXES = ("Speaker Config", "Bass Redirect ", "Speaker Level ", "Speaker Distance ",
+                    "Headphone Profile")
+EFFECT_PREFIXES = ("FX ", "EQ ", "Scout Mode ")
+
+
+def dsp_stage(name):
+    """Which stage of the rule gates a control: "sbx" (Direct Mode off),
+    "effects" (and SBX on), or None (not gated)."""
+    if name == SBX or name.startswith(SPEAKER_PREFIXES):
+        return "sbx"
+    if name.startswith(EFFECT_PREFIXES):
+        return "effects"
+    return None
 
 
 class FakeMixer:
@@ -28,9 +58,15 @@ class FakeMixer:
     .writes; FakeMixer.last is the newest one (apps make their own)."""
     last = None
 
-    def __init__(self, idx=0, spec=None):
+    def __init__(self, idx=0, spec=None, driver_rules=None, live=False):
+        """`live`: the whole card as the driver has it today (LIVE_CONTROLS)
+        instead of the 0.6.8 snapshot (CONTROLS), the default. `driver_rules`:
+        follow the driver's Direct Mode / SBX rule for inactive flags (above);
+        on by default with `live` (driver 0.12.13 on has the rule), off
+        otherwise (driver 0.6.8 never greyed anything out)."""
+        self.driver_rules = live if driver_rules is None else driver_rules
         self.controls, self.by_numid, self.values = {}, {}, {}
-        for i, s in enumerate(spec or load_controls()):
+        for i, s in enumerate(spec or load_controls(LIVE_CONTROLS if live else CONTROLS)):
             c = alsa.Control(numid=i + 1, name=s["name"], type=s["type"], count=s["count"],
                              min=s["min"], max=s["max"], items=list(s["items"]),
                              inactive=bool(s.get("inactive", False)),
@@ -49,6 +85,10 @@ class FakeMixer:
         return name in self.controls
 
     def get(self, name):
+        if self.controls[name].type == alsa.TYPE_IEC958:
+            # what the real get() reads: the integer view of the value, i.e.
+            # the status bytes as a little-endian long (AES0 for the usual 4 / 6)
+            return int.from_bytes(bytes(self.values[name])[:8], "little", signed=True)
         return self.values[name]
 
     def set(self, name, value):
@@ -58,6 +98,9 @@ class FakeMixer:
         if c.type == alsa.TYPE_BOOLEAN:
             value = bool(value)
         self.writes.append((name, value))
+        if self.driver_rules and name == SBX and self._direct() and bool(value) != bool(self.values[name]):
+            self._event(c.numid, alsa.EVENT_MASK_VALUE)   # locked: refused, mixers snap back
+            return
         self._store(name, value)
 
     def get_iec958(self, name):
@@ -101,12 +144,51 @@ class FakeMixer:
     def _store(self, name, value):
         self.values[name] = value
         self._event(self.controls[name].numid, alsa.EVENT_MASK_VALUE)
+        if self.driver_rules and name in (DIRECT, SBX):
+            self.apply_driver_rules()
+
+    def _direct(self):
+        return bool(self.values.get(DIRECT, False))
+
+    def apply_driver_rules(self):
+        """Set every gated control's inactive flag from Direct Mode and SBX, as
+        the driver does; an INFO event for each one that changes."""
+        sbx_ok = not self._direct()
+        fx_ok = sbx_ok and bool(self.values.get(SBX, False))
+        for c in sorted(self.controls.values(), key=lambda c: c.numid):
+            stage = dsp_stage(c.name)
+            if stage is None:
+                continue
+            inactive = not (sbx_ok if stage == "sbx" else fx_ok)
+            if c.inactive != inactive:
+                c.inactive = inactive
+                self._event(c.numid, alsa.EVENT_MASK_INFO)
+
+    def dsp_mode(self, sbx=None):
+        """Direct Mode off, from outside (head unit, alsamixer), and optionally
+        SBX on / off: the DSP controls come alive as on the real card."""
+        self.external(DIRECT, False)
+        if sbx is not None:
+            self.external(SBX, bool(sbx))
+
+    def direct_mode(self, sbx=None):
+        """Direct Mode on, from outside, with SBX set first if `sbx` is given
+        (SBX is locked once Direct Mode is on): the DSP controls grey out as on
+        the real card. The snapshot holds whatever mode the card was in, so a
+        test that needs a mode sets it with this or dsp_mode()."""
+        if sbx is not None:
+            self.external(DIRECT, False)
+            self.external(SBX, bool(sbx))
+        self.external(DIRECT, True)
 
     def external(self, name, value):
         """A change made outside the app (head-unit knob, alsamixer, the driver)."""
         c = self.controls[name]
         if c.type == alsa.TYPE_ENUMERATED and isinstance(value, str):
             value = c.items.index(value)
+        if self.driver_rules and name == SBX and self._direct() and bool(value) != bool(self.values[name]):
+            self._event(c.numid, alsa.EVENT_MASK_VALUE)   # locked, as for an app's write
+            return
         self._store(name, value)
 
     def set_inactive(self, name, inactive=True):
@@ -123,7 +205,9 @@ class FakeMixer:
         self.values[name] = items.index(cur) if cur in items else 0
 
     def _add(self, name, value, **kw):
-        numid = max(self.by_numid, default=0) + 1
+        """Add a control, or replace one the snapshot already has (same numid)."""
+        old = self.controls.get(name)
+        numid = old.numid if old else max(self.by_numid, default=0) + 1
         c = alsa.Control(numid=numid, name=name, count=1, writable=kw.pop("writable", True), **kw)
         self.controls[name] = c
         self.by_numid[numid] = c
@@ -131,13 +215,13 @@ class FakeMixer:
         return c
 
     def add_bool(self, name, value=True, writable=True):
-        """A switch the snapshot doesn't have (e.g. Optical Out, or a read-only
-        "Head Unit 3.5mm Phones Plugged")."""
+        """A switch, added or replaced (e.g. an older driver's name, or a
+        read-only "Head Unit 3.5mm Phones Plugged" set up for a test)."""
         return self._add(name, value, type=alsa.TYPE_BOOLEAN, min=0, max=1, items=[],
                          writable=writable)
 
     def add_enum(self, name, items, value=0):
-        """An enum the snapshot doesn't have (e.g. Capture Bit Depth)."""
+        """An enum, added or replaced."""
         return self._add(name, value, type=alsa.TYPE_ENUMERATED, min=0, max=len(items) - 1,
                          items=list(items))
 

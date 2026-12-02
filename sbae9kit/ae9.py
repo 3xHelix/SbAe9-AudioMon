@@ -17,9 +17,16 @@ import time
 
 from . import boards
 from .boards import (  # noqa: F401
-    AE7_ENABLE, AE7_PARK_FILES, AE7_STATUS, AE7_WAITING, Card, Model, MODELS, ae7_waiting,
-    card_id, current, find_card, find_cards, identify, refresh,
+    AE7_ENABLE, AE7_PARK_FILES, AE7_STATUS, AE7_WAITING, CARD_MODEL, Card, Model, MODELS,
+    ae7_waiting, card_id, card_models, current, detect_cards, find_card, find_cards, identify,
+    our_card_numbers, refresh,
 )
+
+
+def read_card_model(index):
+    """boards.read_card_model(), looked up when called, so a test's
+    testing.fake_card_models() answers here too."""
+    return boards.read_card_model(index)
 
 DRIVER = "snd_hda_codec_creative_ae9"   # the module, for every board
 CARD_ID = "AE9"     # the AE-9's ALSA id; for the card that's here, use card_id()

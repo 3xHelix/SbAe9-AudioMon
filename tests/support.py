@@ -21,7 +21,10 @@ sys.path.insert(0, ROOT)
 
 from sbae9kit import testing  # noqa: E402
 
-FAKE_DRIVER = "snd_hda_codec_creative_ae9 0.9.2 srcversion FAKE0000000000000000000"
+# The driver the kit's card snapshot was taken on (testing.card_info()), as
+# core.driver_info() writes it in the debug log
+_CARD = testing.card_info()
+FAKE_DRIVER = f"snd_hda_codec_creative_ae9 {_CARD['version']} srcversion {_CARD['srcversion']}"
 PW = None
 # the driver's "Card Model" per ALSA card number (0.13.0+); empty: an older driver
 CARD_MODELS = {}
@@ -179,8 +182,9 @@ def setup(offscreen=True, time_scale=0.06, quiet=True):
     pipewire.Linker = lambda: testing.FakeLinker(current)
     capture.Capture = testing.make_fake_capture(current, core.CHANNEL_MAPS, core.RATE, app_name=core.APP_NAME)
     core.driver_info = lambda: FAKE_DRIVER
-    REAL.setdefault("read_card_model", core.read_card_model)
-    core.read_card_model = lambda index: CARD_MODELS.get(index)
+    from sbae9kit import boards
+    REAL.setdefault("read_card_model", boards.read_card_model)   # amixer, for its own tests
+    testing.fake_card_models(CARD_MODELS)       # detection never runs amixer in tests
     if time_scale <= 0.1:          # test speed (the demo keeps the real timings)
         monitor.WIRE_GRACE = 0.3
         monitor.SILENT_AFTER = 0.25

@@ -4,7 +4,6 @@
 import functools
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -105,54 +104,16 @@ def choose_channels(n):
     return CHANNEL_CHOICES[-1]
 
 
-# Card detection: sbae9kit's (ALSA id, card names, PCI subsystem), told what
-# the driver's "Card Model" control says when it has one (0.13.0+).
-CARD_MODEL = "Card Model"    # iface CARD, read-only, one item: "Sound Blaster AE-9" / "... AE-7"
-_ITEM = re.compile(r"; Item #(\d+) '(.*)'")
-_VALUE = re.compile(r"^\s*: values=(\d+)", re.M)
+# Card detection: sbae9kit's detect_cards(): the ALSA id, card names and PCI
+# subsystem, told what the driver's "Card Model" control says (0.13.0+).
 _found = []                  # [cards] once looked, until redetect()
-
-
-def read_card_model(index):
-    """The driver's "Card Model" of ALSA card `index` (its one item), or None
-    (drivers before 0.13.0, or amixer can't read it). Read only, never set."""
-    try:
-        r = subprocess.run(child_cmd(["amixer", "-c", str(index), "cget", f"iface=CARD,name={CARD_MODEL}"]),
-                           capture_output=True, text=True, timeout=3, env=dict(os.environ, LC_ALL="C"))
-    except (OSError, subprocess.SubprocessError):
-        return None
-    value = _VALUE.search(r.stdout) if r.returncode == 0 else None
-    return dict(_ITEM.findall(r.stdout)).get(value.group(1)) if value else None
-
-
-def our_card_numbers():
-    """The ALSA card numbers bound to the AE driver, recognised or not (a card
-    only its "Card Model" names: a renamed id, say)."""
-    sys_sound = os.path.join(ae9.boards.ROOT, "sys", "class", "sound")
-    try:
-        entries = os.listdir(sys_sound)
-    except OSError:
-        return []
-    out = []
-    for e in entries:
-        m = re.fullmatch(r"card(\d+)", e)
-        if not m:
-            continue
-        try:
-            drv = os.readlink(os.path.join(sys_sound, e, "device", "driver"))
-        except OSError:
-            continue
-        if os.path.basename(drv).replace("-", "_") == ae9.boards.DRIVER:
-            out.append(int(m.group(1)))
-    return sorted(out)
 
 
 def cards():
     """Every card on the AE driver (sbae9kit Cards, by ALSA card number),
     looked up once until redetect()."""
     if not _found:
-        models = {i: read_card_model(i) for i in our_card_numbers()}
-        _found.append(ae9.find_cards(card_model={i: m for i, m in models.items() if m}))
+        _found.append(ae9.detect_cards())
     return _found[0]
 
 

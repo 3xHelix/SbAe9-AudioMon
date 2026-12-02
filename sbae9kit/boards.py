@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Which Creative cards are here: the AE-9 now, the AE-7 later, the AE-5
-reserved. Read-only, no Qt: it reads sysfs and /proc/asound files only.
+reserved. Read-only, no Qt: it reads sysfs and /proc/asound files, and
+(read_card_model() only) asks `amixer cget` for the driver's "Card Model".
 (Its names are also in sbae9kit.ae9, which is where apps use them from.)
 
 Only cards bound to the AE driver count: snd-hda-codec-creative-ae9 drives the
@@ -8,7 +9,8 @@ PCI device itself, so /sys/class/sound/cardN/device/driver names it. The same
 boards under the in-tree snd_hda_intel are never ours. Each of our cards is
 identified, first match wins, by:
 
-    0. the driver's "Card Model" control, once it has one (pass `card_model`)
+    0. the driver's "Card Model" control (driver 0.13.0+): detect_cards(),
+       or pass find_cards() your own `card_model`
     1. its ALSA card id: AE9, AE7 (AE5 reserved)
     2. its card longname / shortname: "Sound Blaster AE-9" / "... AE-7" / "... AE-5"
     3. its PCI subsystem device: 0x0071 AE-9, 0x0081 AE-7, 0x0051 / 0x0191 AE-5
@@ -33,6 +35,8 @@ The driver module (snd-hda-codec-creative-ae9) and its debugfs folder
 
 import os
 import re
+import shutil
+import subprocess
 from dataclasses import dataclass, field
 
 DRIVER = "snd_hda_codec_creative_ae9"
@@ -238,6 +242,59 @@ def _names(root):
             short = m.group(2).split(" - ", 1)[-1].strip()
             out[int(m.group(1))] = (short, lines[i + 1].strip() if i + 1 < len(lines) else "")
     return out
+
+
+def our_card_numbers(root=None):
+    """The ALSA card numbers bound to the AE driver, recognised or not (a card
+    only its "Card Model" names: a renamed id, a new subsystem id)."""
+    root = ROOT if root is None else root
+    sys_sound = os.path.join(root, "sys", "class", "sound")
+    try:
+        entries = os.listdir(sys_sound)
+    except OSError:
+        return []
+    return sorted(int(m.group(1)) for m in (re.fullmatch(r"card(\d+)", e) for e in entries)
+                  if m and _driver(os.path.join(sys_sound, m.group(0))) == DRIVER)
+
+
+CARD_MODEL = "Card Model"     # driver 0.13.0+: iface CARD, read-only, one item:
+                              # "Sound Blaster AE-9" / "Sound Blaster AE-7"
+_ITEM = re.compile(r"; Item #(\d+) '(.*)'")
+_VALUE = re.compile(r"^\s*: values=(\d+)", re.M)
+
+
+def read_card_model(index):
+    """The driver's "Card Model" of ALSA card `index` (its one item), or None
+    (drivers before 0.13.0, no amixer, or the card can't be read). Read only:
+    `amixer cget`, never the kit's mixer, so listen-only apps can use it.
+    Tests answer it with testing.fake_card_models()."""
+    cmd = ["amixer", "-c", str(index), "cget", f"iface=CARD,name={CARD_MODEL}"]
+    if shutil.which("setpriv"):
+        cmd = ["setpriv", "--pdeathsig", "TERM", "--"] + cmd   # dies with the app
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=3,
+                           env=dict(os.environ, LC_ALL="C"))
+    except (OSError, subprocess.SubprocessError):
+        return None
+    value = _VALUE.search(r.stdout) if r.returncode == 0 else None
+    return dict(_ITEM.findall(r.stdout)).get(value.group(1)) if value else None
+
+
+def card_models(root=None):
+    """{ALSA card number: "Card Model"} for each card on the AE driver that has
+    the control (read_card_model()); {} on drivers before 0.13.0."""
+    found = {}
+    for i in our_card_numbers(root):
+        model = read_card_model(i)
+        if model:
+            found[i] = model
+    return found
+
+
+def detect_cards(root=None, **kw):
+    """find_cards() told what each card's "Card Model" says: the detection an
+    app's card list should use. Asks amixer once per card on our driver."""
+    return find_cards(root, card_model=card_models(root), **kw)
 
 
 def _driver(card_dir):

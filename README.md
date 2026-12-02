@@ -633,8 +633,8 @@ the kit's `mixer` (ALSA writes).
 Card detection comes from the kit too (`sbae9kit.boards`, shared with Sound
 Blaster Command): only cards bound to the AE driver, named by model ("AE-9",
 "AE-7"), with meters only for the PCMs the card has. Driver 0.13.0's "Card
-Model" control names each card first (`audiomon/core.py` reads it with
-`amixer cget`). The tests run it on fake `/sys/class/sound` trees
+Model" control names each card first (the kit's `detect_cards()` reads it
+with `amixer cget`). The tests run it on fake `/sys/class/sound` trees
 (`tests/test_cards.py`, `tests/test_card_model.py`).
 
 The icon is cut by SbAe9-Kit's `tools/make_icons.py` from the artwork

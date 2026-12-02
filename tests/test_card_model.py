@@ -35,7 +35,7 @@ class ReadCardModel(unittest.TestCase):
 
     def run_amixer(self, stdout, returncode=0):
         result = SimpleNamespace(stdout=stdout, returncode=returncode)
-        with mock.patch.object(core.subprocess, "run", return_value=result) as run:
+        with mock.patch.object(ae9.boards.subprocess, "run", return_value=result) as run:
             value = self.read(2)
         return value, run.call_args[0][0]
 
@@ -48,9 +48,9 @@ class ReadCardModel(unittest.TestCase):
         self.assertIsNone(self.run_amixer("amixer: Cannot find the given element from control hw:2\n", 1)[0])
 
     def test_no_amixer(self):
-        with mock.patch.object(core.subprocess, "run", side_effect=FileNotFoundError):
+        with mock.patch.object(ae9.boards.subprocess, "run", side_effect=FileNotFoundError):
             self.assertIsNone(self.read(2))
-        with mock.patch.object(core.subprocess, "run", side_effect=subprocess.TimeoutExpired("amixer", 3)):
+        with mock.patch.object(ae9.boards.subprocess, "run", side_effect=subprocess.TimeoutExpired("amixer", 3)):
             self.assertIsNone(self.read(2))
 
 
@@ -81,7 +81,7 @@ class Detection(unittest.TestCase):
     def test_only_our_driver_is_asked(self):
         asked = []
         support.CARD_MODELS.clear()
-        with mock.patch.object(core, "read_card_model", side_effect=lambda i: asked.append(i)):
+        with mock.patch.object(ae9.boards, "read_card_model", side_effect=lambda i: asked.append(i)):
             support.sound_tree(testing.HDMI_CARD, testing.AE9_CARD, testing.USB_CARD)
             core.cards()
         self.assertEqual(asked, [1])

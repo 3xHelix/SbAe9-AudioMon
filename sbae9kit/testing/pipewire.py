@@ -3,8 +3,14 @@
 
 The model, as close to the real thing as the apps can see:
 
-- Nodes, ports and links in pw-dump's own format. The snapshot has no ports,
-  so they're generated per node: the sink gets playback_* in and monitor_* out,
+- Nodes, ports and links in pw-dump's own format, from a snapshot of the
+  real card. By default (FIXTURE) driver 0.6.8's two nodes, plus the extra
+  inputs as the drop-in configs named them (WHAT_U_HEAR, OPTICAL, REAR_RCA).
+  `fixture=LIVE_FIXTURE` gives the whole card as the driver has it today
+  (testing.DRIVER_VERSION): its card profile's device and six nodes,
+  Analog Out, Optical Out, Head Unit Mic / Aux, Rear RCA In, What U Hear,
+  Optical In (LIVE_WHAT_U_HEAR, LIVE_OPTICAL, LIVE_REAR_RCA). Ports are generated per node, named as the
+  real ones: the sink gets playback_* in and monitor_* out,
   sources get capture_* out, app streams output_* out, meters input_* in.
 - The AE-9 sink runs while an app stream plays to it, or while a capture
   that isn't passive (node.passive) is linked to its monitor. When nothing
@@ -36,17 +42,27 @@ import queue
 import random
 import time
 
+from .. import ae9
 from . import fixture_path, scaled
 
-SINK = "alsa_output.pci-0000_06_00.0.analog-stereo"
-MIC = "alsa_input.pci-0000_06_00.0.analog-stereo"
-WHAT_U_HEAR = "alsa_input.ae9_what_u_hear"
+FIXTURE = "pw_ae9_stereo.json"        # driver 0.6.8: sink + mic; extras from drop-in configs
+LIVE_FIXTURE = "pw_ae9_live.json"     # the whole card today: its card profile's six nodes
+
+# Both: the analog sink and mic, and the optical output (driver 0.12.0)
+SINK = "alsa_output.pci-0000_06_00.0.analog-stereo"           # hw:AE9,0
+OPTICAL_OUT = "alsa_output.pci-0000_06_00.0.optical_out"      # hw:AE9,4
+MIC = "alsa_input.pci-0000_06_00.0.analog-stereo"             # hw:AE9,0
 # The driver's desktop name for the head unit's input: the XLR/TRS jack and the
-# 3.5 mm mic jack share it (config/61-ae9-names.conf). The snapshot predates it.
+# 3.5 mm mic jack share it.
 MIC_DESC = "AE-9 Head Unit Mic / Aux"
-OPTICAL = "alsa_input.ae9_optical"
-REAR_RCA = "alsa_input.ae9_rear_rca"     # the head unit's rear RCA in, hw:AE9,3 (driver 0.10.1)
-OPTICAL_OUT = "alsa_output.pci-0000_06_00.0.optical_out"   # the optical output, hw:AE9,4 (driver 0.12.0)
+# FIXTURE: the old drop-in configs' names (config/ae9-*.conf)
+WHAT_U_HEAR = "alsa_input.ae9_what_u_hear"                    # hw:AE9,2
+OPTICAL = "alsa_input.ae9_optical"                            # hw:AE9,1
+REAR_RCA = "alsa_input.ae9_rear_rca"                          # hw:AE9,3 (driver 0.10.1)
+# LIVE_FIXTURE: the card profile's names (config creative-ae9.conf, driver 0.12)
+LIVE_OPTICAL = "alsa_input.pci-0000_06_00.0.optical_in"       # hw:AE9,1
+LIVE_WHAT_U_HEAR = "alsa_input.pci-0000_06_00.0.what_u_hear"  # hw:AE9,2
+LIVE_REAR_RCA = "alsa_input.pci-0000_06_00.0.rear_rca"        # hw:AE9,3
 WUH_OFFSET_DB = 0.0           # What U Hear is level-exact against the source (a -20 dBFS
                               # peak sine reads -20 peak / -23 RMS, as at the output)
 REAL_SUSPEND_AFTER = 5.0      # PipeWire's default idle -> suspend wait
@@ -55,9 +71,18 @@ REAL_SUSPEND_AFTER = 5.0      # PipeWire's default idle -> suspend wait
 class FakePipeWire:
     """The PipeWire graph with the AE-9 in it, plus what it would sound like."""
 
-    def __init__(self, card=True, what_u_hear=True, optical=True, rear_rca=False,
-                 optical_out=False, fixture="pw_ae9_stereo.json"):
+    def __init__(self, card=True, what_u_hear=True, optical=True, rear_rca=None,
+                 optical_out=None, fixture=FIXTURE):
+        """what_u_hear, optical, rear_rca and optical_out=False leave a node
+        out. rear_rca and optical_out default to off with FIXTURE (as before
+        0.4.0: drivers before 0.10.1 / 0.12.0) and on with LIVE_FIXTURE, where
+        every node the card has is there."""
         self.fixture = fixture
+        self.live = fixture == LIVE_FIXTURE
+        if rear_rca is None:
+            rear_rca = self.live
+        if optical_out is None:
+            optical_out = self.live
         self.objects = {}             # id -> pw-dump object
         self._version = 0
         self._next_id = 2000
@@ -74,6 +99,7 @@ class FakePipeWire:
         self.suspend_after = scaled(REAL_SUSPEND_AFTER)
         self._idle_since = {}
         self._card_nodes = []
+        self._card_devices = []
         if card:
             self.card_present(True, what_u_hear, optical, rear_rca)
 
@@ -102,57 +128,77 @@ class FakePipeWire:
         return pid
 
     def card_present(self, present, what_u_hear=True, optical=True, rear_rca=None):
-        """Card on (the snapshot's nodes + the driver's extra sources) or off:
-        every AE-9 node and its links go, as on a PSU cycle or driver reload."""
+        """Card on (the snapshot's device and nodes) or off: every AE-9 node
+        and its links go, as on a PSU cycle or driver reload."""
         if not present:
-            for nid in self._card_nodes:
+            for nid in self._card_nodes + self._card_devices:
                 self._remove_node(nid)
-            self._card_nodes = []
+            self._card_nodes, self._card_devices = [], []
             self._bump()
             return
         with open(fixture_path(self.fixture)) as f:
             snapshot = json.load(f)
-        if self.optical_out:
-            # added before the main sink (a lower id, first in pw-dump), so an app
-            # that takes the first AE-9 sink gets the wrong one
-            nid = self._node({"node.name": OPTICAL_OUT, "node.description": "AE-9 Optical Out",
-                              "media.class": "Audio/Sink", "api.alsa.path": "hw:AE9,4",
-                              "device.api": "alsa", "alsa.card_name": "AE-9"})
-            self._card_nodes.append(nid)
+        if rear_rca is None:
+            rear_rca = self.rear_rca
+        if not self.live:
+            self._legacy_card(snapshot, what_u_hear, optical, rear_rca)
+            self._bump()
+            return
+        want = {"optical_in": optical, "what_u_hear": what_u_hear, "rear_rca": rear_rca}
+        nodes = [o for o in snapshot if o.get("type") == "PipeWire:Interface:Node"]
+        # Optical Out first (a lower id, first in pw-dump), so an app that takes
+        # the first AE-9 sink gets the wrong one. Real pw-dump order isn't promised.
+        nodes.sort(key=lambda o: ae9.output_kind(o["info"]["props"]) != "optical_out"
+                   if o["info"]["props"].get("media.class") == "Audio/Sink" else True)
+        for o in snapshot:
+            if o.get("type") == "PipeWire:Interface:Device":
+                did = self._id()
+                self.objects[did] = json.loads(json.dumps(o)) | {"id": did}
+                self._card_devices.append(did)
+        for o in nodes:
+            props = dict(o["info"]["props"])
+            if props.get("media.class") == "Audio/Sink":
+                if ae9.output_kind(props) == "optical_out" and not self.optical_out:
+                    continue
+                self._add_card_node(props, "sink")
+            elif want.get(ae9.input_kind(props), True):
+                self._add_card_node(props, "source")
+        self._bump()
+
+    def _add_card_node(self, props, kind):
+        nid = self._node(props)
+        self._card_nodes.append(nid)
+        if kind == "sink":
             for ch in ("FL", "FR"):
                 self._port(nid, "in", f"playback_{ch}", ch)
             for ch in ("FL", "FR"):
                 self._port(nid, "out", f"monitor_{ch}", ch, monitor=True)
+        else:
+            for ch in ("FL", "FR"):
+                self._port(nid, "out", f"capture_{ch}", ch)
+        return nid
+
+    def _legacy_card(self, snapshot, what_u_hear, optical, rear_rca):
+        """Driver 0.6.8's sink and mic, the extra inputs from the drop-in
+        configs (hw:AE9,1-3), and (optional) the Optical Out sink."""
+        if self.optical_out:
+            self._add_card_node({"node.name": OPTICAL_OUT, "node.description": "AE-9 Optical Out",
+                                 "media.class": "Audio/Sink", "api.alsa.path": "hw:AE9,4",
+                                 "device.api": "alsa", "alsa.card_name": "AE-9"}, "sink")
         for o in snapshot:
             if o.get("type") != "PipeWire:Interface:Node":
                 continue
             props = dict(o["info"]["props"])
             if props.get("node.name") == MIC:
                 props["node.description"] = MIC_DESC   # as the driver's names config sets it
-            nid = self._node(props)
-            self._card_nodes.append(nid)
-            if props.get("media.class") == "Audio/Sink":
-                for ch in ("FL", "FR"):
-                    self._port(nid, "in", f"playback_{ch}", ch)
-                for ch in ("FL", "FR"):
-                    self._port(nid, "out", f"monitor_{ch}", ch, monitor=True)
-            else:
-                for ch in ("FL", "FR"):
-                    self._port(nid, "out", f"capture_{ch}", ch)
-        # the driver's extra capture devices (hw:AE9,1, 2 and 3)
-        if rear_rca is None:
-            rear_rca = self.rear_rca
+            self._add_card_node(props, "sink" if props.get("media.class") == "Audio/Sink" else "source")
         for want, name, desc, dev in ((what_u_hear, WHAT_U_HEAR, "AE-9 What U Hear", 2),
                                       (optical, OPTICAL, "AE-9 Optical In", 1),
                                       (rear_rca, REAR_RCA, "AE-9 Rear RCA In", 3)):
             if want:
-                nid = self._node({"node.name": name, "node.description": desc,
-                                  "media.class": "Audio/Source", "api.alsa.path": f"hw:AE9,{dev}",
-                                  "priority.session": 100})
-                self._card_nodes.append(nid)
-                for ch in ("FL", "FR"):
-                    self._port(nid, "out", f"capture_{ch}", ch)
-        self._bump()
+                self._add_card_node({"node.name": name, "node.description": desc,
+                                     "media.class": "Audio/Source", "api.alsa.path": f"hw:AE9,{dev}",
+                                     "priority.session": 100}, "source")
 
     def add_stream(self, app, media, level_db=-14.0):
         """An app starts playing to the AE-9 (WirePlumber links it to the sink)."""
@@ -282,16 +328,17 @@ class FakePipeWire:
             return None
         if name == SINK:
             return self._wobble(max(self.streams.values())) if self.streams else -math.inf
-        if name == WHAT_U_HEAR:
+        kind = ae9.input_kind(info["props"]) if info["props"].get("media.class") == "Audio/Source" else None
+        if kind == "what_u_hear":
             sink = self.node(SINK)
             if self.silent_restart or not sink or sink["info"]["state"] != "running" or not self.streams:
                 return -math.inf
             return self._wobble(max(self.streams.values()) + WUH_OFFSET_DB)
-        if name == MIC:
+        if kind == "mic":
             return self._wobble(self.mic_db) if self.mic_db is not None else -math.inf
-        if name == OPTICAL:
+        if kind == "optical_in":
             return self._wobble(self.optical_db) if self.optical_db is not None else -math.inf
-        if name == REAR_RCA:
+        if kind == "rear_rca":
             return self._wobble(self.rear_rca_db) if self.rear_rca_db is not None else -math.inf
         return None
 
