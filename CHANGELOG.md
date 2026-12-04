@@ -15,9 +15,13 @@ For driver 0.14, which gives the AE-7 an optical out.
   so on driver 0.14 an AE-7 gets the Optical Out meter too: Output, Optical
   Out, What U Hear and Mic / Aux. The AE-9 is unchanged.
 - The meters' hover text follows the card: on an AE-7 it names the AE-7's
-  devices (`hw:AE7,N`), the optical out's rates (44.1-192 kHz, silent while
+  devices (`hw:AE7,N`), the optical out's rates (44.1-96 kHz, silent while
   Direct Mode plays 44.1 or 88.2 kHz) and its Mic / Line-In input select. On
   an AE-9 it reads as before.
+- The Optical Out meter's idle note on an AE-7: driver 0.14.0 has no Optical
+  Out Mirror on the AE-7 and its idle jack is silent, so the meter says
+  "idle: silent" (not "jack carries Output", which only older AE-9 drivers,
+  before 0.12.1, do without the switch). From 0.14.1 it follows the switch.
 - SbAe9-Kit 0.4.1: the "Card Model" read (`amixer cget`) moved into the kit
   (`detect_cards()`), the same as in SbAe9-SBC; AudioMon's own copy is gone.
 - Tests: SbAe9-Kit 0.4.0's snapshot of the whole card on driver 0.13.1 (its

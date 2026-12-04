@@ -155,9 +155,10 @@ DETAILS_AE7 = {
     "monitor": "What PipeWire sends to the AE-7's main output (hw:AE7,0).",
     "optical_out": "What PipeWire sends to the separate optical output (hw:AE7,4: "
                    "alsa_output.pci-….optical_out, \"AE-7 Optical Out\", driver 0.14+). Its own stream, "
-                   "44.1-192 kHz, stereo, no SBX or EQ; silent while Direct Mode plays 44.1 or 88.2 kHz. "
-                   "While nothing plays to it, the optical jack carries the main output (Optical Out "
-                   "Mirror on) or stays silent (mirror off), and this meter reads silence.",
+                   "44.1-96 kHz, stereo, no SBX or EQ; silent while Direct Mode plays 44.1 or 88.2 kHz. "
+                   "While nothing plays to it, the optical jack is silent on driver 0.14.0; from 0.14.1 "
+                   "it carries the DSP's mix (Optical Out Mirror on) or stays silent (mirror off). "
+                   "Either way this meter reads silence.",
     "mic": "The AE-7's mic / line-in input (alsa_input.pci-…analog-stereo): the driver's "
            "\"Multipurpose Input Select\" picks Microphone or Line-In.",
 }
@@ -726,8 +727,10 @@ class AE9View(QWidget):
             if key == "optical" and (node.state == "error" or (wired and now - panel.last_sound > 0.5)):
                 panel.note = "no signal"
             elif key == "optical_out" and node.state != "running":
-                # driver 0.12.1+ has a mirror switch (off by default); older ones always mirror
-                mirror = self.driver_state.get("Optical Out Mirror Switch", "on")
+                # driver 0.12.1+ has a mirror switch (off by default). With no switch, an
+                # AE-9 driver before 0.12.1 always mirrors; an AE-7 on 0.14.0 never does.
+                no_switch = "on" if self.card is None or self.card.key == "ae9" else "off"
+                mirror = self.driver_state.get("Optical Out Mirror Switch", no_switch)
                 panel.note = "idle: jack carries Output" if mirror == "on" else "idle: silent"
             elif hold_off:
                 panel.note = "unwired (AE-9 idle)"

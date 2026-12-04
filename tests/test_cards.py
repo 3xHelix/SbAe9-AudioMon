@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QLabel
 import support
 from sbae9kit import testing
 from audiomon import core, driverstate, monitor
-from test_ae9_monitor import MonitorTest, process
+from test_ae9_monitor import MonitorTest, process, wait_until
 
 ALL = ["monitor", "optical_out", "wuh", "mic", "optical", "rear_rca"]
 
@@ -88,6 +88,7 @@ class Tooltips(unittest.TestCase):
             self.assertNotIn("hw:AE9", text, key)
         self.assertIn("hw:AE7,4", monitor.details("optical_out", card))
         self.assertIn("44.1 or 88.2 kHz", monitor.details("optical_out", card))
+        self.assertIn("44.1-96 kHz", monitor.details("optical_out", card))     # no 192 on the AE-7
         self.assertIn("Multipurpose Input Select", monitor.details("mic", card))
         self.assertIn("hw:AE7,2", monitor.details("wuh", card))
 
@@ -116,6 +117,14 @@ class OnAnAE7(MonitorTest):
         tips = [w.toolTip() for w in self.view.fixed["optical_out"].findChildren(QLabel)]
         self.assertTrue(any("hw:AE7,4" in t for t in tips))
         self.assertNotIn("Rear RCA", self.log_text())
+
+    def test_optical_out_idle_without_a_mirror_switch(self):
+        panel = self.view.fixed["optical_out"]
+        support.CONTROLS.set("Optical Out Mirror Switch", "on")           # 0.14.1: the switch, on
+        self.assertTrue(wait_until(lambda: panel.note == "idle: jack carries Output"))
+        support.CONTROLS.values.pop("Optical Out Mirror Switch")          # 0.14.0: no switch on the AE-7
+        del self.view.driver_state["Optical Out Mirror Switch"]
+        self.assertTrue(wait_until(lambda: panel.note == "idle: silent"))
 
 
 class TwoCards(MonitorTest):
