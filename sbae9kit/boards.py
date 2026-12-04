@@ -110,18 +110,21 @@ MODELS = {
         "speaker_setup": True, "dsp_rates": None, "direct_rates": None,
         "direct_channels": None, "mic_rates": None, "whu_rates": None, "formats": None}),
     "ae7": Model("ae7", "AE-7", "Sound Blaster AE-7", "AE7", "ae7", (0x0081,), True,
-                 provisional=True, features={     # driver 0.14 (kit 14); speaker setup and optical untested
+                 provisional=True, features={     # driver 0.14.0
         "head_unit": False, "optical_in": False, "direct_51": False,
         "dsd": False,                     # the driver has no DSD
         "hp_gain": "software", "hp_gain_names": _SW_GAIN, "dsp_51_analog": True,
-        "optical_out_max": 192000,        # PCM 4, "AE-7 Optical Out", 16/24-bit; silent
+        "optical_out_max": 96000,         # PCM 4, "AE-7 Optical Out", 44.1-96 kHz (its
+                                          # converter tops out at 96), 16/24-bit; silent
                                           # while Direct Mode plays 44.1 / 88.2 kHz (AE-7 only)
         "dac_filters": 3,
         "dac_filter_names": ("Fast Roll Off", "Slow Roll Off", "Minimum Phase"),
         "lighting": False,
         "encoder": False,                 # no Dolby / DTS encoder yet (needs 6-channel What
                                           # U Hear): gate on this, not on PCM 4 existing
-        "aux_in": False, "line_in": True, "input_select": True, "front_mic": False,
+        "aux_in": False, "line_in": True,
+        "input_select": True,             # Line-In through it is experimental in 0.14.0
+        "front_mic": False,
         "speaker_setup": True,            # levels cut only (max 0 dB): read the control's range
         "dsp_rates": (44100, 48000, 88200, 96000),   # 48 kHz only at the driver's test levels
         "direct_rates": (44100, 48000, 88200, 96000, 192000, 384000),   # no 176.4

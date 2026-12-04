@@ -24,6 +24,8 @@ For driver 0.14, which gives the AE-7 an optical out.
   before 0.12.1, do without the switch). From 0.14.1 it follows the switch.
 - SbAe9-Kit 0.4.1: the "Card Model" read (`amixer cget`) moved into the kit
   (`detect_cards()`), the same as in SbAe9-SBC; AudioMon's own copy is gone.
+- SbAe9-Kit 0.4.2: the AE-7's optical out tops out at 96 kHz (its converter
+  has no 192), for driver 0.14.0. The AE-9 is unchanged.
 - Tests: SbAe9-Kit 0.4.0's snapshot of the whole card on driver 0.13.1 (its
   card profile's six nodes) is metered and wired end to end, and the debug
   log's driver line comes from the kit's card snapshot.

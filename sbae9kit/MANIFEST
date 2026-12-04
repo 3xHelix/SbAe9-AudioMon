@@ -1,9 +1,9 @@
 # sbae9kit, vendored from SbAe9-Kit by tools/sync_kit.py. Don't edit here.
-kit 0.4.1
-commit 9d0def4
-__init__.py 35712b5753ca3d6c6d78c2a67f528877e435f46fecc82cf5c3f1043b825bedac
+kit 0.4.2
+commit 32d38dc
+__init__.py 3e0ac477e5dc25d573566ef121d5aaabbce7996fb6d48f55056af519e0ee42fb
 ae9.py 39c4cc1a2ee49330f5e6e22d2117563e4fedc770834ed9aff28c4aaa31d1637e
-boards.py c7c0cbce7b761cae3b098cce8e8f8a18584f42a2ff312e1e8f251e11c2ae4113
+boards.py 8ae6dcb06cc88273bc56e56ef9c68764e6c56ccab415f15b32c075caba2a2c46
 desktop.py 7df0c921dc7a0eb675e8c841991d3ec576bbabd8539c4fa8f5e440dd67fcf16d
 frame.py 2b3393bd3bd21f0e65d4538f1025e3f948f03a5c72ec87449876f474f54913fb
 glass.py 5b2c17dd16c31db235dd1619faa44b20ef128c519535a5892be505201977d0ee
