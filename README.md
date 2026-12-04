@@ -13,7 +13,7 @@ changes your audio: it only adds its own meter links and reads the driver's
 controls.
 
 This release pairs with
-[SbAe9-Drv v0.13.0](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.13.0). It also runs on an AE-7,
+[SbAe9-Drv v0.14.0](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.14.0). It also runs on an AE-7,
 whose driver support is experimental (see [The AE-7](#the-ae-7)).
 
 ---
@@ -462,8 +462,8 @@ shows which, and the bridge.
 
 On an AE-7 the window, the meters, their hover text and the debug log say
 "AE-7", and you get three meters: Output, What U Hear and Mic / Aux. From
-driver 0.14 the AE-7 has an optical out too, and AudioMon adds its Optical
-Out meter. The AE-7 has no optical in, rear RCA in or head unit. The
+driver 0.14.0 the AE-7 has an optical out too (44.1-96 kHz), and AudioMon
+adds its Optical Out meter. The AE-7 has no optical in, rear RCA in or head unit. The
 driver's `docs/AE7.md` has the rest. Thanks to [s3boun3t](https://github.com/s3boun3t) for testing on an
 AE-7.
 
@@ -492,7 +492,7 @@ everything, use the latest
 | Letting go of the card while `ae9-reload` runs | [0.12.13](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.12.13) |
 | Late DAC I2C NACKs on the driver health line | [0.12.17](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.12.17) |
 | "Card Model" detection, the AE-7 (experimental) | [0.13.0](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.13.0) |
-| The AE-7's Optical Out meter | 0.14 |
+| The AE-7's Optical Out meter | [0.14.0](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.14.0) |
 
 </details>
 
