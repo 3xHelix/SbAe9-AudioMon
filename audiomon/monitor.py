@@ -219,6 +219,7 @@ class SilenceDetector:
         self.count = 0
         self.mon_last_loud = -1e9
         self.mon_loud_since = 0.0
+        self.mon_last_db = FLOOR_DB     # the output's latest loud level, for the log
         self.wuh_last_loud = -1e9
         self.wuh_last_data = -1e9
         self.started = 0.0
@@ -229,6 +230,7 @@ class SilenceDetector:
             if now - self.mon_last_loud > 0.25:
                 self.mon_loud_since = now
             self.mon_last_loud = now
+            self.mon_last_db = mon_db
         if wuh_db is not None:
             self.wuh_last_data = now
             if wuh_db > WUH_SILENT_DB:
@@ -246,7 +248,7 @@ class SilenceDetector:
             self.started = onset
             no_data = now - self.wuh_last_data > SILENT_AFTER
             wuh = "no data" if no_data else f"{fmt_db(wuh_db if wuh_db is not None else FLOOR_DB)} dBFS"
-            self.log(f"SILENT #{self.count} start: output monitor {fmt_db(mon_db or FLOOR_DB)} dBFS, "
+            self.log(f"SILENT #{self.count} start: output monitor {fmt_db(self.mon_last_db)} dBFS, "
                      f"What U Hear {wuh} for {now - onset:.1f}s | sink {sink_state} | {core.driver_info()}"
                      + self.note(now))
             self.on_change()
@@ -840,6 +842,7 @@ class AE9View(QWidget):
         if self.gated.active:
             self.log(f"GATED #{self.gated.count} still active at exit")
         self.controls.stop()
+        self.linker.stop()
         self.log("SbAe9-AudioMon AE-9 mode stopped")
         self.log.remove_view(self.logview)
         self.graph.stop()

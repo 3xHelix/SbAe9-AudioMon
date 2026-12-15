@@ -59,6 +59,7 @@ class MonitorPage(Page):
             self.view.setParent(None)
             self.view.deleteLater()
             self.view = None
+            self.win.reset_dropouts()
         on = self.win.cfg["mode"] == "ae9"
         self.off_banner.setVisible(not on)
         if on:
@@ -495,8 +496,12 @@ class MainWindow(QWidget):
         self.cfg["mode"] = "ae9" if on else "manual"
         save_config(self.cfg)
         self.sync_controls()
-        self.monitor.rebuild()
         self._sink_state = None
+        self.monitor.rebuild()
+        self._refresh_status()
+
+    def reset_dropouts(self):
+        """A new view's detectors start clear: so do the badges and counts."""
         self._silent = False
         self._onesided = None
         self._gated = False

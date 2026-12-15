@@ -11,14 +11,16 @@ from sbae9kit import desktop
 
 from . import __version__
 from . import theme as T
-from .core import APP_ID, APP_NAME, CHANNEL_CHOICES, LOG_PATH, load_config, save_config
+from .core import APP_ID, APP_NAME, CHANNEL_CHOICES, LOG_PATH, load_config, run_only, save_config
 from .eventlog import EventLog
 from .theme import stylesheet
 from .window import MainWindow
 
 
 def main():
-    ap = argparse.ArgumentParser(prog=APP_ID, description="PipeWire VU meters, with an AE-9 debug mode.")
+    ap = argparse.ArgumentParser(prog=APP_ID, description="PipeWire VU meters, with an AE-9 debug mode.",
+                                 epilog="Options apply to this run only; the saved settings stay. "
+                                        "--glass is the exception: it is saved.")
     ap.add_argument("--version", action="version", version=f"{APP_NAME} {__version__}")
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--ae9", action="store_true", help="AE-9 auto-wire mode (default)")
@@ -44,23 +46,24 @@ def main():
     ap.add_argument("--log", default=LOG_PATH, help=f"debug log file (default {LOG_PATH})")
     args, qt_args = ap.parse_known_args()
 
+    # Options are for this run only (run_only: the saved settings stay), except
+    # --glass, which is saved.
     cfg = load_config()
     if args.ae9 or args.manual:
-        cfg["mode"] = "ae9" if args.ae9 else "manual"
+        run_only(cfg, "mode", "ae9" if args.ae9 else "manual")
     if args.keep_awake or args.let_idle:
-        cfg["let_idle"] = args.let_idle
+        run_only(cfg, "let_idle", args.let_idle)
     if args.frame is not None:
-        cfg["frameless"] = not args.frame
+        run_only(cfg, "frameless", not args.frame)
     if args.glass is not None:
         cfg["glass"] = args.glass
         save_config(cfg)
     if args.manual:
-        cfg["page"] = 2   # open on Manual Meters
+        run_only(cfg, "page", 2)   # open on Manual Meters
     if args.always_capture is not None:
-        cfg["always_capture"] = args.always_capture
+        run_only(cfg, "always_capture", args.always_capture)
     if args.channels:
-        for m in cfg["meters"]:
-            m["channels"] = args.channels
+        run_only(cfg, "meters", [dict(m, channels=args.channels) for m in cfg["meters"]])
 
     T.apply(args.palette or cfg["palette"])
     T.GLASS = bool(cfg["glass"])

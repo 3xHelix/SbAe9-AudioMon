@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
 
 import numpy as np
 
@@ -107,14 +108,16 @@ def choose_channels(n):
 # Card detection: sbae9kit's detect_cards(): the ALSA id, card names and PCI
 # subsystem, told what the driver's "Card Model" control says (0.13.0+).
 _found = []                  # [cards] once looked, until redetect()
+_found_lock = threading.Lock()  # the GUI and the control watcher's thread both look
 
 
 def cards():
     """Every card on the AE driver (sbae9kit Cards, by ALSA card number),
     looked up once until redetect()."""
-    if not _found:
-        _found.append(ae9.detect_cards())
-    return _found[0]
+    with _found_lock:
+        if not _found:
+            _found.append(ae9.detect_cards())
+        return _found[0]
 
 
 def card():
@@ -125,9 +128,11 @@ def card():
 
 def redetect():
     """Look for the cards again (after a driver reload, or none was found)."""
-    _found.clear()
     ae9.refresh()
-    return card()
+    found = ae9.detect_cards()      # looked up first: cards() never sees an empty cache
+    with _found_lock:
+        _found[:] = [found]
+    return found[0] if found else None
 
 
 def card_id():
@@ -196,10 +201,29 @@ def load_config():
     return cfg
 
 
+RUN_ONLY = "_run"    # cfg key: {setting: (this run's value, the saved value)}
+
+
+def run_only(cfg, key, value):
+    """Use `value` for `key` in this run only (a command-line option): save_config
+    keeps writing the saved value, unless the setting is changed in the app."""
+    run = cfg.setdefault(RUN_ONLY, {})
+    saved = run[key][1] if key in run else json.loads(json.dumps(cfg[key]))
+    cfg[key] = value
+    run[key] = (json.loads(json.dumps(value)), saved)
+
+
 def save_config(cfg):
+    out = {k: v for k, v in cfg.items() if k != RUN_ONLY}
+    run = cfg.get(RUN_ONLY, {})
+    for key, (this_run, saved) in list(run.items()):
+        if cfg.get(key) == this_run:
+            out[key] = saved
+        else:
+            del run[key]        # changed in the app since: that choice is saved
     try:
         os.makedirs(os.path.dirname(CONFIG_PATH), exist_ok=True)
         with open(CONFIG_PATH, "w") as f:
-            json.dump(cfg, f, indent=2)
+            json.dump(out, f, indent=2)
     except OSError as e:
         print(f"sbae9-audiomon: could not save config: {e}", file=sys.stderr)

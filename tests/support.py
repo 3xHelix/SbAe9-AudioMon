@@ -133,6 +133,8 @@ def reset(**card):
     """A fresh fake card for the next test or scenario."""
     global PW
     CARD_MODELS.clear()
+    from audiomon import driverstate
+    driverstate.LET_GO.clear()          # no card let go of by an earlier test
     # no AE-7 on the fake PCI bus, and no park files (testing.fake_ae7_pci adds them)
     shutil.rmtree(os.path.join(SOUND_ROOT, "sys", "bus", "pci", "devices"), ignore_errors=True)
     shutil.rmtree(os.path.join(SOUND_ROOT, "etc"), ignore_errors=True)
@@ -145,6 +147,12 @@ def reset(**card):
 
 def current():
     return PW
+
+
+def _fake_linker():
+    linker = testing.FakeLinker(current)
+    linker.stop = lambda: None      # nothing to end: the fake links at once
+    return linker
 
 
 def setup(offscreen=True, time_scale=0.06, quiet=True):
@@ -179,7 +187,7 @@ def setup(offscreen=True, time_scale=0.06, quiet=True):
     REAL.setdefault("Linker", pipewire.Linker)      # for tests of the real command lines
     REAL.setdefault("Capture", capture.Capture)
     pipewire.Graph = current
-    pipewire.Linker = lambda: testing.FakeLinker(current)
+    pipewire.Linker = _fake_linker
     capture.Capture = testing.make_fake_capture(current, core.CHANNEL_MAPS, core.RATE, app_name=core.APP_NAME)
     core.driver_info = lambda: FAKE_DRIVER
     from sbae9kit import boards

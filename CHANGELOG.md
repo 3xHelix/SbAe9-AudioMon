@@ -5,6 +5,28 @@ Blaster AE-9. A debugging companion to
 [SbAe9-Drv](https://github.com/3xHelix/SbAe9-Drv) and
 [SbAe9-SBC](https://github.com/3xHelix/SbAe9-SBC).
 
+## 0.5.2 (unreleased)
+
+### Fixed
+
+- Command-line options (`--keep-awake`, `--let-idle`, `--always-capture`,
+  `--ae9`, `--manual`, `--frame`, `-c`) apply to that run only. Before, the
+  next settings change saved them: one `--keep-awake` run left "Let the AE-9
+  idle" off for good. `--glass` is still saved.
+- A card that stopped answering stays let go when the meters are rebuilt
+  (Let idle, Always capture, Auto-wire or a new palette). Before, the new
+  view opened it again before the driver was reloaded.
+- The SILENT, ONE-SIDED and GATED badges and the dropout count clear when the
+  meters are rebuilt, not only on Auto-wire. Before, a badge could stay on
+  for good.
+- The SILENT line logs the output's last loud level: a full-scale output
+  (0 dBFS), or a tick with no monitor data, logged as "-inf".
+- Card detection is locked against the control watcher's thread: a driver
+  reload can't leave the window looking for cards itself, or raise an error.
+- Each meter rebuild ends its `pw-link` worker thread, after the commands it
+  was asked for.
+- Tests: `test_card_answering` runs on its own (it read the host's cards).
+
 ## 0.5.1 (2026-12-04)
 
 For [driver 0.14.0](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.14.0), which gives the AE-7 an optical out.

@@ -189,7 +189,8 @@ class Linker:
         self.failures = queue.Queue()
         # --wait (PipeWire 1.2+) reports a link that fails after creation; 1.0.x lacks it
         self.wait = ["--wait"] if has_option("pw-link", "--wait") else []
-        threading.Thread(target=self._run, daemon=True).start()
+        self.thread = threading.Thread(target=self._run, daemon=True)
+        self.thread.start()
 
     def link(self, out_port, in_port):
         self.q.put(["pw-link", *self.wait, str(out_port), str(in_port)])
@@ -197,9 +198,15 @@ class Linker:
     def unlink(self, link_id):
         self.q.put(["pw-link", "--disconnect", str(link_id)])
 
+    def stop(self):
+        """End the worker once the commands already asked for have run."""
+        self.q.put(None)
+
     def _run(self):
         while True:
             cmd = self.q.get()
+            if cmd is None:
+                return
             try:
                 r = subprocess.run(cmd, capture_output=True, text=True, timeout=5,
                                    env=dict(os.environ, LC_ALL="C"))

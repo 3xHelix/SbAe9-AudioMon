@@ -10,10 +10,11 @@ import time
 import unittest
 from unittest import mock
 
-import support  # noqa: F401  (loads the app's modules the way the other tests do)
+import support
 from audiomon import driverstate
 from sbae9kit import ae9, testing
 
+support.setup()     # the fake card: detection never reads the host's /sys, even run alone
 ControlWatcher = support.REAL.get("ControlWatcher", driverstate.ControlWatcher)
 
 EVENTS = ["event add: numid=70,iface=MIXER,name='Card Answering'\n",
@@ -79,6 +80,8 @@ class CardAnswering(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
         self.popen = driverstate.subprocess.Popen
+        driverstate.LET_GO.clear()
+        self.addCleanup(driverstate.LET_GO.clear)
 
     def test_lets_go_until_the_driver_reloads(self):
         first = self.procs[0]
@@ -98,6 +101,25 @@ class CardAnswering(unittest.TestCase):
         self.assertTrue(wait_for(lambda: self.popen.call_count == 2))
         self.assertFalse(w.released)
 
+    def test_a_new_watcher_stays_off_a_card_let_go(self):
+        """A view rebuild (a setting, a palette) makes a new watcher: it must not
+        open the card the old one let go of, until the driver reloads."""
+        self.procs.append(FakeProc([], block=threading.Event()))
+        w = ControlWatcher()
+        self.assertTrue(wait_for(lambda: w.released))
+        w.stop()
+        w2 = ControlWatcher()
+        self.addCleanup(w2.stop)
+        self.assertEqual(w2.poll(), [("Card Answering", "off")])    # the new view shows the notice
+        time.sleep(1.0)
+        self.assertEqual(self.popen.call_count, 1)                   # not opened again
+        self.assertEqual(self.cgets, [70, 70])
+        os.rmdir(self.paths[1])                                      # the driver reloads
+        time.sleep(0.8)
+        os.mkdir(self.paths[1])
+        self.assertTrue(wait_for(lambda: self.popen.call_count == 2))
+        self.assertFalse(w2.released)
+        self.assertEqual(driverstate.LET_GO, {})
 
     def test_lets_go_while_ae9_reload_runs(self):
         self.procs[0] = FakeProc([], block=threading.Event())     # a healthy card: no events

@@ -114,6 +114,10 @@ From the menu, as `sbae9-audiomon`, or straight from the source folder:
 ./sbae9-audiomon --log /path/to/file.log
 ```
 
+Options apply to that run only: the settings you saved in the app stay, unless
+you change them in the app during the run. `--glass` is the exception, and is
+saved.
+
 ---
 
 ## What's in the app

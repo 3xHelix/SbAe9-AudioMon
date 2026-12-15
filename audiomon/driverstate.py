@@ -287,6 +287,13 @@ def read_hw_params(path=None):
     return ", ".join(parts)
 
 
+# Let go of the card, shared by every ControlWatcher: a view rebuild (a setting,
+# a palette) makes a new watcher, which must not open a card the old one let go
+# of. {"reload": an ae9-reload, "gone": the driver seen unloaded} while let go;
+# empty once the card is opened again.
+LET_GO = {}
+
+
 class ControlWatcher:
     """Follows the watched controls. poll() returns the (name, value) pairs
     seen since the last call: every watched control once at the start (and
@@ -309,6 +316,10 @@ class ControlWatcher:
         self._reload = False        # ...and it's for an ae9-reload
         self.notice = ReloadNotice()
         self._q = queue.Queue()
+        if LET_GO:                  # an earlier watcher let go: stay off the card
+            self.released = True
+            self._reload = LET_GO["reload"]
+            self._q.put((RELOAD, "released") if self._reload else (CARD_ANSWERING, "off"))
         self._stopping = False
         self._proc = None
         threading.Thread(target=self._run, daemon=True).start()
@@ -329,6 +340,7 @@ class ControlWatcher:
     def _release_for_reload(self):
         self._reload = True
         self.released = True
+        LET_GO.update(reload=True, gone=False)
         self._q.put((RELOAD, "released"))
         proc = self._proc
         if proc and proc.poll() is None:
@@ -388,6 +400,7 @@ class ControlWatcher:
                     continue
                 if ev[2] == CARD_ANSWERING and value == "off":
                     self.released = True    # before the queue, so poll() sees it with the value
+                    LET_GO.update(reload=False, gone=False)
                     self._q.put((ev[2], value))
                     proc.terminate()        # let go of the card's control device
                     break
@@ -417,6 +430,7 @@ class ControlWatcher:
                 self._q.put((RELOAD, "reopened"))
             self._reload = False
             self.released = False
+            LET_GO.clear()
 
     def _wait_for_reload_notice(self):
         """Wait until the ae9-reload is over (its notice gone, or its PID dead),
@@ -430,11 +444,11 @@ class ControlWatcher:
     def _wait_for_reload(self, every=0.5):
         """Wait, without opening the card, until the driver has gone away and
         come back (its module and the card in /proc/asound)."""
-        gone = False
+        gone = LET_GO.get("gone", False)    # an earlier watcher may have seen it go
         while not self._stopping:
             present = all(os.path.exists(p) for p in reload_paths())
             if not present:
-                gone = True
+                gone = LET_GO["gone"] = True
             elif gone:
                 time.sleep(1.0)     # let the new card instance settle
                 return
