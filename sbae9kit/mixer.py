@@ -13,9 +13,15 @@ sbae9kit.ae9.
 
 import ctypes
 import ctypes.util
+import errno
+import functools
+import threading
 from dataclasses import dataclass, field
 
 _lib = ctypes.CDLL(ctypes.util.find_library("asound") or "libasound.so.2")
+_libc = ctypes.CDLL(None)
+_libc.free.restype = None
+_libc.free.argtypes = [ctypes.c_void_p]
 
 _vp = ctypes.c_void_p
 _P = ctypes.POINTER(ctypes.c_void_p)
@@ -31,7 +37,7 @@ def _sig(name, restype, *args):
 snd_card_get_index = _sig("snd_card_get_index", ctypes.c_int, ctypes.c_char_p)
 snd_card_next = _sig("snd_card_next", ctypes.c_int, ctypes.POINTER(ctypes.c_int))
 snd_card_get_name = _sig("snd_card_get_name", ctypes.c_int, ctypes.c_int, ctypes.POINTER(ctypes.c_char_p))
-snd_card_get_longname = _sig("snd_card_get_longname", ctypes.c_int, ctypes.c_int, ctypes.POINTER(ctypes.c_char_p))
+snd_card_get_longname = _sig("snd_card_get_longname", ctypes.c_int, ctypes.c_int, _P)
 snd_ctl_open = _sig("snd_ctl_open", ctypes.c_int, _P, ctypes.c_char_p, ctypes.c_int)
 snd_ctl_close = _sig("snd_ctl_close", ctypes.c_int, _vp)
 snd_ctl_nonblock = _sig("snd_ctl_nonblock", ctypes.c_int, _vp, ctypes.c_int)
@@ -49,9 +55,11 @@ snd_ctl_elem_list_get_numid = _sig("snd_ctl_elem_list_get_numid", ctypes.c_uint,
 snd_ctl_elem_list_get_name = _sig("snd_ctl_elem_list_get_name", ctypes.c_char_p, _vp, ctypes.c_uint)
 
 snd_ctl_elem_id_malloc = _sig("snd_ctl_elem_id_malloc", ctypes.c_int, _P)
+snd_ctl_elem_id_free = _sig("snd_ctl_elem_id_free", None, _vp)
 snd_ctl_elem_id_set_numid = _sig("snd_ctl_elem_id_set_numid", None, _vp, ctypes.c_uint)
 
 snd_ctl_elem_info_malloc = _sig("snd_ctl_elem_info_malloc", ctypes.c_int, _P)
+snd_ctl_elem_info_free = _sig("snd_ctl_elem_info_free", None, _vp)
 snd_ctl_elem_info_set_id = _sig("snd_ctl_elem_info_set_id", None, _vp, _vp)
 snd_ctl_elem_info = _sig("snd_ctl_elem_info", ctypes.c_int, _vp, _vp)
 snd_ctl_elem_info_get_type = _sig("snd_ctl_elem_info_get_type", ctypes.c_int, _vp)
@@ -65,6 +73,7 @@ snd_ctl_elem_info_is_inactive = _sig("snd_ctl_elem_info_is_inactive", ctypes.c_i
 snd_ctl_elem_info_is_writable = _sig("snd_ctl_elem_info_is_writable", ctypes.c_int, _vp)
 
 snd_ctl_elem_value_malloc = _sig("snd_ctl_elem_value_malloc", ctypes.c_int, _P)
+snd_ctl_elem_value_free = _sig("snd_ctl_elem_value_free", None, _vp)
 snd_ctl_elem_value_set_id = _sig("snd_ctl_elem_value_set_id", None, _vp, _vp)
 snd_ctl_elem_read = _sig("snd_ctl_elem_read", ctypes.c_int, _vp, _vp)
 snd_ctl_elem_write = _sig("snd_ctl_elem_write", ctypes.c_int, _vp, _vp)
@@ -82,6 +91,7 @@ snd_ctl_elem_value_get_iec958 = _sig("snd_ctl_elem_value_get_iec958", None, _vp,
 snd_ctl_elem_value_set_iec958 = _sig("snd_ctl_elem_value_set_iec958", None, _vp, ctypes.c_char_p)
 
 snd_ctl_event_malloc = _sig("snd_ctl_event_malloc", ctypes.c_int, _P)
+snd_ctl_event_free = _sig("snd_ctl_event_free", None, _vp)
 snd_ctl_read = _sig("snd_ctl_read", ctypes.c_int, _vp, _vp)
 snd_ctl_event_get_type = _sig("snd_ctl_event_get_type", ctypes.c_int, _vp)
 snd_ctl_event_elem_get_numid = _sig("snd_ctl_event_elem_get_numid", ctypes.c_uint, _vp)
@@ -103,10 +113,18 @@ class AlsaError(OSError):
     pass
 
 
+class AlsaNoMemory(AlsaError, MemoryError):
+    """libasound couldn't allocate: an AlsaError (so `except OSError`
+    handles it like any card error) that is also a MemoryError."""
+
+    def __init__(self, what):
+        super().__init__(errno.ENOMEM, f"out of memory: {what}")
+
+
 def _alloc(fn):
     p = ctypes.c_void_p()
     if fn(ctypes.byref(p)) < 0:
-        raise MemoryError
+        raise AlsaNoMemory(fn.__name__)
     return p
 
 
@@ -131,51 +149,100 @@ def find_card(*hints):
             return idx
     card = ctypes.c_int(-1)
     while snd_card_next(ctypes.byref(card)) == 0 and card.value >= 0:
-        name = ctypes.c_char_p()
-        if snd_card_get_longname(card.value, ctypes.byref(name)) == 0 and name.value:
-            text = name.value.decode(errors="replace")
-            if any(h.lower() in text.lower() for h in hints):
-                return card.value
+        text = card_longname(card.value)
+        if text and any(h.lower() in text.lower() for h in hints):
+            return card.value
     return -1
 
 
 def card_longname(index):
-    name = ctypes.c_char_p()
-    if snd_card_get_longname(index, ctypes.byref(name)) == 0 and name.value:
-        return name.value.decode(errors="replace")
-    return ""
+    """The card's long name, "" if there's none. alsa-lib hands back a
+    strdup'd copy, which is freed here."""
+    p = ctypes.c_void_p()
+    if snd_card_get_longname(index, ctypes.byref(p)) < 0 or not p.value:
+        return ""
+    try:
+        return ctypes.string_at(p.value).decode(errors="replace")
+    finally:
+        _libc.free(p)
+
+
+def _open(method):
+    """A Mixer method that talks to the card: one call at a time (the value
+    buffers are shared, and ctypes lets other threads run during each C
+    call), and an AlsaError(ENODEV) once the mixer is closed, where
+    libasound would abort the whole process."""
+    @functools.wraps(method)
+    def call(self, *args, **kw):
+        with self._lock:
+            if not self._h:
+                raise AlsaError(errno.ENODEV, f"hw:{self.card_index}: mixer closed")
+            return method(self, *args, **kw)
+    return call
+
+
+# The value types set() writes; IEC958 has set_iec958(), and BYTES and
+# INTEGER64 have no writer (set_integer would put them in the wrong place).
+_SETTABLE = (TYPE_BOOLEAN, TYPE_INTEGER, TYPE_ENUMERATED)
 
 
 class Mixer:
-    """An open control device for one card."""
+    """An open control device for one card. Safe to share between threads
+    (calls take turns). After close(), calls raise AlsaError(ENODEV)."""
 
     def __init__(self, card_index):
         self.card_index = card_index
+        self._lock = threading.RLock()
         self._h = ctypes.c_void_p()
         err = snd_ctl_open(ctypes.byref(self._h), f"hw:{card_index}".encode(), 0)
         if err < 0:
             raise AlsaError(-err, f"cannot open hw:{card_index}")
-        self._id = _alloc(snd_ctl_elem_id_malloc)
-        self._info = _alloc(snd_ctl_elem_info_malloc)
-        self._val = _alloc(snd_ctl_elem_value_malloc)
-        self._ev = _alloc(snd_ctl_event_malloc)
+        self._id = self._info = self._val = self._ev = None
         self.controls = {}   # name -> Control
         self.by_numid = {}   # numid -> Control
-        self.rescan()
+        try:
+            self._id = _alloc(snd_ctl_elem_id_malloc)
+            self._info = _alloc(snd_ctl_elem_info_malloc)
+            self._val = _alloc(snd_ctl_elem_value_malloc)
+            self._ev = _alloc(snd_ctl_event_malloc)
+            self.rescan()
+        except BaseException:
+            self.close()   # frees what was allocated and closes the handle
+            raise
 
     def close(self):
+        """Free the ALSA objects and close the control device. Safe to call
+        more than once."""
+        with self._lock:
+            self._close()
+
+    def _close(self):
+        for attr, free in (("_id", snd_ctl_elem_id_free), ("_info", snd_ctl_elem_info_free),
+                           ("_val", snd_ctl_elem_value_free), ("_ev", snd_ctl_event_free)):
+            p = getattr(self, attr, None)
+            if p:
+                setattr(self, attr, None)
+                free(p)
         if self._h:
-            snd_ctl_close(self._h)
-            self._h = ctypes.c_void_p()
+            h, self._h = self._h, ctypes.c_void_p()
+            snd_ctl_close(h)
 
     # --- enumeration -----------------------------------------------------
+    @_open
     def rescan(self):
         lst = _alloc(snd_ctl_elem_list_malloc)
+        space = False
         try:
-            snd_ctl_elem_list(self._h, lst)
+            err = snd_ctl_elem_list(self._h, lst)
+            if err < 0:
+                raise AlsaError(-err, "list controls")
             n = snd_ctl_elem_list_get_count(lst)
-            snd_ctl_elem_list_alloc_space(lst, n)
-            snd_ctl_elem_list(self._h, lst)
+            if snd_ctl_elem_list_alloc_space(lst, n) < 0:
+                raise AlsaNoMemory("snd_ctl_elem_list_alloc_space")
+            space = True
+            err = snd_ctl_elem_list(self._h, lst)
+            if err < 0:
+                raise AlsaError(-err, "list controls")
             self.controls.clear()
             self.by_numid.clear()
             for i in range(snd_ctl_elem_list_get_used(lst)):
@@ -185,8 +252,9 @@ class Mixer:
                 self._load_info(c)
                 self.controls[name] = c
                 self.by_numid[numid] = c
-            snd_ctl_elem_list_free_space(lst)
         finally:
+            if space:
+                snd_ctl_elem_list_free_space(lst)
             snd_ctl_elem_list_free(lst)
 
     def _load_info(self, c):
@@ -212,6 +280,7 @@ class Mixer:
             c.items = items
             c.min, c.max = 0, max(0, len(items) - 1)
 
+    @_open
     def refresh_info(self, numid):
         c = self.by_numid.get(numid)
         if c:
@@ -228,6 +297,7 @@ class Mixer:
         snd_ctl_elem_value_set_id(self._val, self._id)
         return c
 
+    @_open
     def get(self, name):
         """Value of channel 0: bool, int or enum index."""
         c = self._prep(name)
@@ -240,6 +310,7 @@ class Mixer:
             return int(snd_ctl_elem_value_get_enumerated(self._val, 0))
         return int(snd_ctl_elem_value_get_integer(self._val, 0))
 
+    @_open
     def get_iec958(self, name):
         """The 24 channel-status bytes (AES0..AES23) of an IEC958 control."""
         self._prep(name)
@@ -250,6 +321,7 @@ class Mixer:
         snd_ctl_elem_value_get_iec958(self._val, buf)
         return buf.raw[:24]
 
+    @_open
     def set_iec958(self, name, status):
         """Write an IEC958 control's channel-status bytes (the rest is kept)."""
         self._prep(name)
@@ -263,9 +335,13 @@ class Mixer:
         if err < 0:
             raise AlsaError(-err, f"write {name}")
 
+    @_open
     def set(self, name, value):
         """Set every channel of a control. Enums accept index or item name."""
         c = self._prep(name)
+        if c.type not in _SETTABLE:
+            raise TypeError(f"{name}: set() writes booleans, integers and enums"
+                            + (", use set_iec958()" if c.type == TYPE_IEC958 else ""))
         snd_ctl_elem_read(self._h, self._val)
         if c.type == TYPE_ENUMERATED and isinstance(value, str):
             value = c.items.index(value)
@@ -282,6 +358,7 @@ class Mixer:
             raise AlsaError(-err, f"write {name}")
 
     # --- events --------------------------------------------------------------
+    @_open
     def subscribe(self):
         """Enable change events; returns the fd to watch for reads."""
         snd_ctl_nonblock(self._h, 1)
@@ -291,6 +368,7 @@ class Mixer:
         snd_ctl_poll_descriptors(self._h, pfds, n)
         return pfds[0].fd
 
+    @_open
     def read_events(self):
         """Drain pending events: list of (numid, mask)."""
         out = []

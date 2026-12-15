@@ -149,12 +149,6 @@ def current():
     return PW
 
 
-def _fake_linker():
-    linker = testing.FakeLinker(current)
-    linker.stop = lambda: None      # nothing to end: the fake links at once
-    return linker
-
-
 def setup(offscreen=True, time_scale=0.06, quiet=True):
     """Install the fakes. time_scale 0.06 turns PipeWire's 5 s idle -> suspend
     into 0.3 s; the app's What U Hear grace and SILENT wait shrink to match.
@@ -187,7 +181,7 @@ def setup(offscreen=True, time_scale=0.06, quiet=True):
     REAL.setdefault("Linker", pipewire.Linker)      # for tests of the real command lines
     REAL.setdefault("Capture", capture.Capture)
     pipewire.Graph = current
-    pipewire.Linker = _fake_linker
+    pipewire.Linker = lambda: testing.FakeLinker(current)
     capture.Capture = testing.make_fake_capture(current, core.CHANNEL_MAPS, core.RATE, app_name=core.APP_NAME)
     core.driver_info = lambda: FAKE_DRIVER
     from sbae9kit import boards

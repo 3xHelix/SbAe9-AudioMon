@@ -472,6 +472,10 @@ class FakeLinker:
     def unlink(self, link_id):
         self.pw.pw_unlink(link_id)
 
+    def stop(self):
+        """Linker.stop(): the fake runs each command at once, so there's
+        nothing queued to wait for."""
+
 
 def make_fake_capture(pw, channel_maps, rate=48000, app_name=None):
     """A stand-in for a pw-record capture class: Capture(node_name, label,

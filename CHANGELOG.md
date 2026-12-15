@@ -27,6 +27,14 @@ Blaster AE-9. A debugging companion to
   was asked for.
 - Tests: `test_card_answering` runs on its own (it read the host's cards).
 
+### Changed
+
+- SbAe9-Kit 0.4.6: a node that names its ALSA card matches only that card
+  (with two cards, stale card numbers after a driver reload no longer match
+  the wrong one); a card name cut mid-character in `/proc/asound/cards` no
+  longer stops detection; driver versions such as "v0.14.1" or "0.14.1+git5"
+  are read.
+
 ## 0.5.1 (2026-12-04)
 
 For [driver 0.14.0](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.14.0), which gives the AE-7 an optical out.

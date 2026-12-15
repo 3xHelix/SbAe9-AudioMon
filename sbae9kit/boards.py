@@ -189,7 +189,7 @@ class Card:
 
 def _read(path):
     try:
-        with open(path) as f:
+        with open(path, errors="replace") as f:   # a USB card's name can be cut mid-character
             return f.read().strip()
     except OSError:
         return None

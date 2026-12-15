@@ -77,8 +77,11 @@ def is_our_card(props, card=None):
         return False
     if card is None:
         return bool(drv) or boards.model_for_props(props) is not None
-    if str(props.get("alsa.id", "")).upper() == card.id.upper():
-        return True
+    alsa_id = str(props.get("alsa.id", ""))
+    if alsa_id:
+        # the node names its card: that answers it, whatever the card
+        # numbers say (they go stale when cards are renumbered)
+        return alsa_id.upper() == card.id.upper()
     path = str(props.get("api.alsa.path", "")).upper()
     if path.startswith(f"HW:{card.id.upper()},"):
         return True
@@ -144,7 +147,7 @@ def output_kind(props):
 # --- the driver ------------------------------------------------------------------
 def _read(path):
     try:
-        with open(path) as f:
+        with open(path, errors="replace") as f:   # a USB card's name can be cut mid-character
             return f.read().strip()
     except OSError:
         return None
@@ -164,10 +167,14 @@ def module_srcversion():
 
 
 def version_tuple(version):
-    try:
-        return tuple(int(x) for x in (version or "").split("-")[0].split("."))
-    except ValueError:
+    """(major, minor, patch, ...) from a driver version: "0.14.1-kit17",
+    "v0.14.1", "0.14.1+git5" and "0.14.1~rc1" are all (0, 14, 1); "0.14" is
+    (0, 14, 0). () when there's no number to read."""
+    m = re.match(r"\s*v?(\d+(?:\.\d+)*)", version or "")
+    if not m:
         return ()
+    parts = tuple(int(x) for x in m.group(1).split("."))
+    return parts + (0,) * (3 - len(parts))
 
 
 def driver_at_least(*want, version=None):

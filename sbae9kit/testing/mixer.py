@@ -78,6 +78,7 @@ class FakeMixer:
         self._events = []
         self._r, self._w = os.pipe()
         os.set_blocking(self._r, False)
+        os.set_blocking(self._w, False)   # a test that never reads events mustn't hang
         FakeMixer.last = self
 
     # sbae9kit.mixer.Mixer API
@@ -139,7 +140,10 @@ class FakeMixer:
     # test helpers
     def _event(self, numid, mask):
         self._events.append((numid, mask))
-        os.write(self._w, b"x")
+        try:
+            os.write(self._w, b"x")   # wakes the fd; read_events() reads self._events
+        except BlockingIOError:
+            pass                      # the pipe is full, so the fd is readable anyway
 
     def _store(self, name, value):
         self.values[name] = value
