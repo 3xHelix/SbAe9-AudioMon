@@ -641,7 +641,7 @@ class MainWindow(QWidget):
         colors = {"running": T.OK, "idle": T.WARN, "suspended": T.IDLE}
         self.dot.set_color(T.DANGER if self._silent or self._onesided or self._gated else colors.get(s, T.DANGER))
         self.state_lbl.setText((s or "not found").capitalize())
-        self.state_lbl.setToolTip("AE-9 sink state")
+        self.state_lbl.setToolTip(f"{core.card_short()} sink state")
         self.silent_lbl.setVisible(self._silent)
         self.onesided_lbl.setText(f"ONE-SIDED {self._onesided or ''}".strip())
         self.onesided_lbl.setVisible(bool(self._onesided))

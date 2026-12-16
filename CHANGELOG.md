@@ -5,6 +5,25 @@ Blaster AE-9. A debugging companion to
 [SbAe9-Drv](https://github.com/3xHelix/SbAe9-Drv) and
 [SbAe9-SBC](https://github.com/3xHelix/SbAe9-SBC).
 
+## 0.5.3 (unreleased)
+
+### Fixed
+
+- On an AE-7, the window and the log name the AE-7: "No apps are playing to
+  the AE-7.", the sink state, the stream format, "unwired (AE-7 idle)" and
+  the hold reasons said "AE-9".
+- A stream Direct Mode is switched off under, at a rate the DSP can't take
+  (on the AE-9 anything but 48 or 96 kHz), stays direct until it closes
+  (driver 0.14.1). ONE-SIDED now judges it by the direct rules, without SBX
+  or the speaker setup, and the output line doesn't claim the headphone mix.
+
+### Tests
+
+- The PipeWire restart grace, What U Hear's wiring grace, the hold while a
+  stream moves into the DSP and GATED's hold during SILENT are each tested,
+  and two cards are tested with the AE-7's nodes in PipeWire too. Each test
+  fails with its rule taken out.
+
 ## 0.5.2 (2026-12-15)
 
 For [driver 0.14.1](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.14.1); fixes from a review of the code.

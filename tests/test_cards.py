@@ -118,6 +118,15 @@ class OnAnAE7(MonitorTest):
         self.assertTrue(any("hw:AE7,4" in t for t in tips))
         self.assertNotIn("Rear RCA", self.log_text())
 
+    def test_text_names_the_ae7(self):
+        self.assertEqual(self.view.no_streams.text(), "No apps are playing to the AE-7.")
+        self.assertEqual(self.win.state_lbl.toolTip(), "AE-7 sink state")
+        sid = self.pw.add_stream("mpv", "song.flac", -12)
+        self.assertTrue(wait_until(lambda: "AE-7 sink state:" in self.log_text()))
+        self.pw.stop_stream(sid)
+        self.assertTrue(wait_until(lambda: self.view.fixed["wuh"].note == "unwired (AE-7 idle)", 5))
+        self.assertNotIn("AE-9 sink", self.log_text())
+
     def test_optical_out_idle_without_a_mirror_switch(self):
         panel = self.view.fixed["optical_out"]
         support.CONTROLS.set("Optical Out Mirror Switch", "on")           # 0.14.1: the switch, on
@@ -134,12 +143,24 @@ class TwoCards(MonitorTest):
         super().tearDown()
         support.sound_tree(testing.AE9_CARD)
 
+    def prepare_pipewire(self):
+        """The AE-7's nodes first (lower ids), so only the card filter keeps them out."""
+        self.pw.card_present(False)
+        for name, kind, cls, dev in (("alsa_output.pci-0000_07_00.0.analog-stereo", "sink", "Audio/Sink", 0),
+                                     ("alsa_input.pci-0000_07_00.0.what_u_hear", "source", "Audio/Source", 2)):
+            self.pw._add_card_node({"node.name": name, "media.class": cls, "alsa.id": "AE7",
+                                    "alsa.card": 1, "api.alsa.path": f"hw:AE7,{dev}",
+                                    "alsa.driver_name": "snd_hda_codec_creative_ae9",
+                                    "device.api": "alsa"}, kind)
+        self.pw.card_present(True)
+
     def test_meters_the_first(self):
         self.assertEqual(self.view.card.id, "AE9")
         self.assertEqual(self.view.match_card.id, "AE9")
         self.assertEqual(list(self.view.fixed), ALL)
         process(300)
         self.assertIn("AE-9 Output (monitor): found", self.log_text())
+        self.assertNotIn("0000_07_00", self.log_text())          # never the AE-7's nodes
 
 
 if __name__ == "__main__":

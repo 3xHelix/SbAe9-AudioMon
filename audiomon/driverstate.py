@@ -199,6 +199,12 @@ def number(value):
     return float(m.group()) if m else None
 
 
+def rate(stream):
+    """The rate in a read_hw_params() summary, Hz, or None."""
+    m = re.search(r"(\d+) Hz", stream or "")
+    return int(m.group(1)) if m else None
+
+
 def channels(stream):
     """The channel count in a read_hw_params() summary, or None."""
     m = re.search(r"(\d+) ch", stream or "")
@@ -225,11 +231,14 @@ def headphone_mode(ds):
             and ds.get("Headphone Virtualization Switch") == "on")
 
 
-def output_jack(ds):
-    """Where the main output plays, as text, or None if unknown."""
+def output_jack(ds, dsp=None):
+    """Where the main output plays, as text, or None if unknown. `dsp`: the
+    stream runs through the DSP (default: Direct Mode off)."""
+    if dsp is None:
+        dsp = ds.get("Direct Mode Switch") == "off"
     hu = ds.get("Head Unit Output")
     if hu == "Headphones":
-        if ds.get("Line Out Virtualization Switch") == "on" and ds.get("Direct Mode Switch") == "off":
+        if ds.get("Line Out Virtualization Switch") == "on" and dsp:
             return "RCA out (headphone mix)"
         return "headphones"
     if hu == "Speakers":

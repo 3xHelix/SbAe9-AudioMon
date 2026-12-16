@@ -254,7 +254,7 @@ class SilenceDetector:
             self.on_change()
         elif not silent and self.active:
             if sink_state != "running":
-                why = f"playback stopped, AE-9 sink {sink_state}"
+                why = f"playback stopped, {core.card_short()} sink {sink_state}"
             elif not mon_on:
                 why = "output monitor went quiet"
             elif wuh_ready_since is None:
@@ -339,6 +339,7 @@ class AE9View(QWidget):
         self.fixed = {}
         self.card = core.card()
         self.taps = card_taps(self.card)
+        self.dsp_rates = (self.card and self.card.model.features.get("dsp_rates")) or (48000, 96000)
         # with two of our cards, meter only the detected one's nodes
         self.match_card = self.card if len(core.cards()) > 1 else None
         for key, title, node_name, _gated in self.taps:
@@ -365,7 +366,7 @@ class AE9View(QWidget):
         self.streams_box = QHBoxLayout()
         self.streams_box.setContentsMargins(0, 0, 0, 0)
         self.streams_box.setSpacing(14)
-        self.no_streams = label("No apps are playing to the AE-9.", "hint")
+        self.no_streams = label(f"No apps are playing to the {core.card_short()}.", "hint")
         self.streams_box.addWidget(self.no_streams)
         self.streams_box.addStretch(1)
         holder = QWidget()
@@ -447,7 +448,7 @@ class AE9View(QWidget):
         elif both_why:
             gate_held = both_why
         elif self.sink_state != "running":
-            gate_held = f"playback stopped, AE-9 sink {self.sink_state or 'absent'}"
+            gate_held = f"playback stopped, {core.card_short()} sink {self.sink_state or 'absent'}"
         elif self.wuh_ready_since is None or now - self.wuh_ready_since < WIRE_GRACE:
             gate_held = "What U Hear unwired/absent"
         elif self.silence.active:
@@ -459,7 +460,7 @@ class AE9View(QWidget):
 
         # ONE-SIDED: only while What U Hear is wired, settled and not SILENT
         ds = self.driver_state
-        dsp = ds.get("Direct Mode Switch") == "off"
+        dsp = self._dsp_active()
         stream_ch = driverstate.channels(self.stream_format)
         if pw_held:
             held = "PipeWire restarted"
@@ -468,7 +469,7 @@ class AE9View(QWidget):
         elif (stream_ch or 2) > 2 or self.fixed["monitor"].channels > 2:
             held = "multichannel stream (What U Hear carries only the front pair)"
         elif self.sink_state != "running":
-            held = f"playback stopped, AE-9 sink {self.sink_state or 'absent'}"
+            held = f"playback stopped, {core.card_short()} sink {self.sink_state or 'absent'}"
         elif self.wuh_ready_since is None or now - self.wuh_ready_since < WIRE_GRACE:
             held = "What U Hear unwired/absent"
         elif self.silence.active:
@@ -509,11 +510,21 @@ class AE9View(QWidget):
             return driverstate.wire_bits(fmt or (node_format(node) or {}).get("format"))
         return driverstate.capture_bits()
 
+    def _dsp_active(self):
+        """Direct Mode is off and the open stream runs through the DSP. A stream
+        at a rate the DSP can't take (the AE-9's: anything but 48 or 96 kHz)
+        stays direct until it closes, even when Direct Mode is switched off
+        under it (driver 0.14.1)."""
+        if self.driver_state.get("Direct Mode Switch") != "off":
+            return False
+        rate = driverstate.rate(self.stream_format)
+        return rate is None or rate in self.dsp_rates
+
     def _format_notes(self, key):
         """What the driver does to a tap right now, for its format line."""
         ds = self.driver_state
         if key == "monitor":
-            jack = driverstate.output_jack(ds)
+            jack = driverstate.output_jack(ds, self._dsp_active())
             return [f"→ {jack}"] if jack else []
         if key == "mic":
             notes = []
@@ -582,10 +593,10 @@ class AE9View(QWidget):
             if fmt and fmt != self.stream_format:
                 if self.stream_format:
                     self.last_change = (f"stream {self.stream_format} → {fmt}", now)
-                    self.log(f"AE-9 stream changed: {fmt}")
+                    self.log(f"{core.card_short()} stream changed: {fmt}")
                     self._settle_for(now, "onesided", "stream restarted")
                 else:
-                    self.log(f"AE-9 stream: {fmt}")
+                    self.log(f"{core.card_short()} stream: {fmt}")
                 self.stream_format = fmt
 
     def _health_changed(self, vals):
@@ -632,7 +643,7 @@ class AE9View(QWidget):
             short = core.card_short()
             self.log(text.replace(f"The {short} stopped answering.", f"{short} stopped answering:", 1))
         elif not first:
-            self.log("AE-9 answering again (driver reloaded): following its controls again")
+            self.log(f"{core.card_short()} answering again (driver reloaded): following its controls again")
         self.card_notice.setVisible(not answering)
 
     def _change_note(self, now):
@@ -696,7 +707,7 @@ class AE9View(QWidget):
         state = sink.state if sink else None
         if state != self.sink_state:
             if sink:
-                self.log(f"AE-9 sink state: {self.sink_state or '-'} → {state}"
+                self.log(f"{core.card_short()} sink state: {self.sink_state or '-'} → {state}"
                          + (f" (error: {sink.error})" if sink.error else ""))
             if state == "running":
                 self._settle_for(now, "onesided", "stream starting")
@@ -735,10 +746,10 @@ class AE9View(QWidget):
                 mirror = self.driver_state.get("Optical Out Mirror Switch", no_switch)
                 panel.note = "idle: jack carries Output" if mirror == "on" else "idle: silent"
             elif hold_off:
-                panel.note = "unwired (AE-9 idle)"
+                panel.note = f"unwired ({core.card_short()} idle)"
             else:
                 panel.note = None if wired else "wiring…"
-            self._set_wired(key, title, wired, f"AE-9 sink {state}" if hold_off else "")
+            self._set_wired(key, title, wired, f"{core.card_short()} sink {state}" if hold_off else "")
 
         wuh_ok = self.wired.get("wuh") and found["wuh"] is not None
         if wuh_ok and self.wuh_ready_since is None:

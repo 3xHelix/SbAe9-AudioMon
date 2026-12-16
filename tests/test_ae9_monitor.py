@@ -53,6 +53,7 @@ class MonitorTest(unittest.TestCase):
 
     def setUp(self):
         self.pw = support.reset(**self.card)
+        self.prepare_pipewire()
         if self.cards is not None:
             support.sound_tree(*self.cards)
         self.cfg = core.load_config()
@@ -62,6 +63,9 @@ class MonitorTest(unittest.TestCase):
         self.win = MainWindow(self.cfg, eventlog.EventLog(self.log_path))
         self.win.show()
         process(300)
+
+    def prepare_pipewire(self):
+        """Change the fake PipeWire before the window opens."""
 
     def tearDown(self):
         self.win.stop()
@@ -216,6 +220,9 @@ class PipeWireRestart(MonitorTest):
     silent-restart bug: it's logged as a restart and SILENT is held off."""
 
     def test_restart_is_named_and_not_flagged(self):
+        # a longer grace than the app's 3 s, so the check below has room either side
+        # of it on a loaded machine (rewired and past What U Hear's grace: ~1.4 s)
+        self.enterContext(mock.patch.object(monitor, "PW_RESTART_GRACE", 5.0))
         self.pw.add_stream("Music Player", "song.flac", -12)
         self.assertTrue(wait_until(lambda: self.wired("wuh")))
         self.pw.silent_restart = True         # an active SILENT when PipeWire goes
@@ -233,10 +240,10 @@ class PipeWireRestart(MonitorTest):
         self.pw.down_since, self.pw.restarts = None, 1
         self.assertTrue(wait_until(lambda: "PipeWire restarted: rewiring" in self.log_text()))
         self.assertIn(support.FAKE_DRIVER, self.log_text().split("PipeWire restarted: rewiring")[1])
-        process(300)                            # inside the grace: no SILENT
+        process(2500)                           # inside the grace, past rewiring and its own grace
         self.assertEqual(self.view.silence.count, 1)
         # after it, a What U Hear that's still silent is the bug again
-        self.assertTrue(wait_until(lambda: self.view.silence.active, 5))
+        self.assertTrue(wait_until(lambda: self.view.silence.active, 8))
         self.assertEqual(self.view.silence.count, 2)
 
 
