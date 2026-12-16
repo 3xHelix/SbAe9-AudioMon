@@ -58,6 +58,10 @@ Blaster AE-9. A debugging companion to
 - SbAe9-Kit 0.6.0: the kit's test fakes model the live card by default
   (its controls and PipeWire nodes). Only the tests use them; nothing
   AudioMon does changes.
+- SbAe9-Kit 0.7.0: on request, card detection also finds the cards the
+  kernel's own ca0132 driver runs (Sound Blaster Z, ZxR, Recon3D, AE-5,
+  AE-7); the test mixer fails once closed. AudioMon doesn't ask for those
+  cards and never uses the mixer, so nothing it does changes.
 
 ### Tests
 

@@ -17,9 +17,9 @@ import time
 
 from . import boards
 from .boards import (  # noqa: F401
-    AE7_ENABLE, AE7_PARK_FILES, AE7_STATUS, AE7_WAITING, CARD_MODEL, Card, Model, MODELS,
-    ae7_waiting, card_id, card_models, current, detect_cards, find_card, find_cards, identify,
-    our_card_numbers, refresh,
+    AE, AE7_ENABLE, AE7_PARK_FILES, AE7_STATUS, AE7_WAITING, CA0132, CA0132_MODELS, CARD_MODEL,
+    DRIVERS, Card, Model, MODELS, ae7_waiting, ca0132_identify, card_id, card_models, current,
+    detect_cards, find_card, find_cards, identify, our_card_numbers, refresh,
 )
 
 

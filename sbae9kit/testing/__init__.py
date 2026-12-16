@@ -23,6 +23,9 @@ graph and ALSA mixer built from snapshots of the real card (tools/snapshot_card.
                (pw-link), make_fake_capture (pw-record meters)
     (here)     write_reload_notice / dead_pid: ae9-reload's notice file;
                fake_sound_tree + AE9_CARD, AE7_CARD, ...: cards for detection
+               (SBZ_CARD, ZXR_CARD, ...: cards on the kernel's ca0132 driver)
+    ca0132     the ca0132 cards' controls (from the kernel source) and
+               FakeCa0132Mixer (imports sbae9kit.mixer, as mixer does)
     mixer      FakeMixer, the card's ALSA controls (control apps only; it
                imports sbae9kit.mixer, so listen-only apps don't import it)
 
@@ -118,6 +121,31 @@ AE7_INTREE = ("Generic", "HD-Audio Generic", "HD-Audio Generic at 0xfc004000 irq
               (0x1102, 0x0081), "snd_hda_intel", ("0p", "0c"))   # an AE-7 on the in-tree driver
 AE5_CARD = ("AE5", "Sound Blaster AE-5", "Creative Labs Sound Blaster AE-5 at 0xfc104000 irq 46",
             (0x1102, 0x0051), "snd-hda-codec-creative-ae9", ("0p", "0c"))   # reserved
+# Cards on the kernel's ca0132 driver (boards.find_cards(drivers=("ae", "ca0132"))):
+# a 7th field, the card's codecs, each {"name", "subsystem"} (Vendor Id
+# 0x11020011 unless "vendor" says otherwise), written to /proc/asound/<id>/codec#N.
+# snd_hda_intel names a Creative card "HDA Creative" (id "Creative"); PCMs as
+# HD-audio numbers them: 0 analog, 2 What U Hear, 1 digital (S/PDIF), 4 the
+# ZxR DBPro's analog in. From the kernel source, not from a card.
+SBZ_CARD = ("Creative", "HDA Creative", "HDA Creative at 0xfe300000 irq 133",
+            (0x1102, 0x0023), "snd_hda_intel", ("0p", "0c", "1p", "1c", "2c"),
+            ({"name": "Sound Blaster Z", "subsystem": 0x11020023},))
+ZXR_CARD = ("Creative", "HDA Creative", "HDA Creative at 0xfe300000 irq 133",
+            (0x1102, 0x0010), "snd_hda_intel", ("0p", "0c", "1p", "1c", "2c", "4c"),
+            ({"name": "Sound Blaster ZxR", "subsystem": 0x11020033},       # the card
+             {"name": "CA0132", "subsystem": 0x1102003f}))                 # its DBPro board
+R3D_CARD = ("Creative", "HDA Creative", "HDA Creative at 0xfe300000 irq 133",
+            (0x1102, 0x0013), "snd_hda_intel", ("0p", "0c", "1p", "1c", "2c"),
+            ({"name": "Recon3D", "subsystem": 0x11020013},))
+R3DI_CARD = ("PCH", "HDA Intel PCH", "HDA Intel PCH at 0xf7f10000 irq 32",
+             (0x1458, 0xa016), "snd_hda_intel", ("0p", "0c", "1p", "2c"),
+             ({"name": "Recon3Di", "subsystem": 0x1458a016},))            # on a Gigabyte board
+AE5_CA0132 = ("Creative", "HDA Creative", "HDA Creative at 0xfc104000 irq 46",
+              (0x1102, 0x0051), "snd_hda_intel", ("0p", "0c", "1p", "2c"),
+              ({"name": "Sound BlasterX AE-5", "subsystem": 0x11020051},))
+AE7_CA0132 = ("Creative", "HDA Creative", "HDA Creative at 0xfc004000 irq 45",
+              (0x1102, 0x0081), "snd_hda_intel", ("0p", "0c", "1p", "2c"),
+              ({"name": "Sound Blaster AE-7", "subsystem": 0x11020081},))
 HDMI_CARD = ("HDMI", "HDA ATI HDMI", "HDA ATI HDMI at 0xfcb20000 irq 229",
              (0x1002, 0xab28), "snd_hda_intel", ("3p",))
 USB_CARD = ("C920", "HD Pro Webcam C920", "HD Pro Webcam C920 at usb-0000:13:00.3-4.3, high speed",
@@ -126,7 +154,9 @@ USB_CARD = ("C920", "HD Pro Webcam C920", "HD Pro Webcam C920 at usb-0000:13:00.
 
 def fake_sound_tree(root, cards=(AE9_CARD,), point=True):
     """A fake /sys/class/sound and /proc/asound under `root`, one entry per card
-    (cards[i] is card i; None leaves a gap). `point`: aim sbae9kit.boards at it
+    (cards[i] is card i; None leaves a gap). A card's optional 7th field is
+    its codecs (SBZ_CARD): /proc/asound/<id>/codec#N. Two cards with the same
+    id get "_1", "_2" ..., as ALSA does. `point`: aim sbae9kit.boards at it
     (boards.ROOT) and forget the cached card. Returns `root`."""
     from .. import boards
     sys_sound = os.path.join(root, "sys", "class", "sound")
@@ -136,11 +166,18 @@ def fake_sound_tree(root, cards=(AE9_CARD,), point=True):
     shutil.rmtree(proc, ignore_errors=True)
     os.makedirs(sys_sound)
     os.makedirs(proc)
-    listing = []
+    listing, listing_ids = [], []
     for i, card in enumerate(cards):
         if card is None:
             continue
-        cid, short, longname, sub, driver, pcms = card
+        cid, short, longname, sub, driver, pcms = card[:6]
+        codecs = card[6] if len(card) > 6 else ()
+        taken = {e[0] for e in listing_ids}
+        base, n = cid, 0
+        while cid in taken:
+            n += 1
+            cid = f"{base}_{n}"
+        listing_ids.append((cid,))
         dev = os.path.join(root, "sys", "devices", f"card{i}-device")
         os.makedirs(dev, exist_ok=True)
         os.makedirs(os.path.join(drivers, driver), exist_ok=True)
@@ -159,6 +196,14 @@ def fake_sound_tree(root, cards=(AE9_CARD,), point=True):
             f.write(cid + "\n")
         for pcm in pcms:
             os.makedirs(os.path.join(proc, cid, f"pcm{pcm}"), exist_ok=True)
+        for n, codec in enumerate(codecs):
+            os.makedirs(os.path.join(proc, cid), exist_ok=True)
+            with open(os.path.join(proc, cid, f"codec#{n}"), "w") as f:
+                f.write(f"Codec: {codec.get('name', 'CA0132')}\nAddress: {n}\n"
+                        f"AFG Function Id: 0x1 (unsol 1)\n"
+                        f"Vendor Id: 0x{codec.get('vendor', 0x11020011):08x}\n"
+                        f"Subsystem Id: 0x{codec['subsystem']:08x}\n"
+                        f"Revision Id: 0x100918\n")
         listing.append(f"{i:2d} [{cid:<15}]: {driver} - {short}\n                      {longname}\n")
     with open(os.path.join(proc, "cards"), "w") as f:
         f.write("".join(listing) or "--- no soundcards ---\n")

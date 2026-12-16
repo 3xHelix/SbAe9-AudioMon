@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
-"""Which Creative cards are here: the AE-9 now, the AE-7 later, the AE-5
-reserved. Read-only, no Qt: it reads sysfs and /proc/asound files, and
+"""Which Creative cards are here: the AE-9 and AE-7 on our driver (the AE-5
+reserved), and, on request, the cards the kernel's own ca0132 driver runs. Read-only, no Qt: it reads sysfs and /proc/asound files, and
 (read_card_model() only) asks `amixer cget` for the driver's "Card Model".
 (Its names are also in sbae9kit.ae9, which is where apps use them from.)
 
@@ -31,6 +31,17 @@ Naming, in both apps:
     card.index     the ALSA card number: changes between boots, never store it
 The driver module (snd-hda-codec-creative-ae9) and its debugfs folder
 (creative_ae9) keep the AE-9's name on every board.
+
+Driver families (kit 0.7.0): model.driver / card.driver is "ae" (ours) or
+"ca0132" (the kernel's in-tree driver, under snd_hda_intel). find_cards()
+looks for "ae" cards only unless asked: find_cards(drivers=("ae", "ca0132"))
+also returns the Sound Blaster Z, ZxR, Recon3D, Recon3Di, AE-5 and AE-7 on
+ca0132 (CA0132_MODELS), told apart as the kernel does (CA0132_QUIRKS): by
+the PCI subsystem, then the codec's Subsystem Id for the ZxR, from
+/proc/asound/<id>/codec#N (Vendor Id 0x11020011). ca0132's card id is
+generic ("Creative", "PCH"), so card.id never names the model there. The
+ca0132 models come from the kernel source (sound/hda/codecs/ca0132.c), not
+from a card: provisional until an owner's dump confirms them.
 """
 
 import os
@@ -40,6 +51,10 @@ import subprocess
 from dataclasses import dataclass, field
 
 DRIVER = "snd_hda_codec_creative_ae9"
+HDA_INTEL = "snd_hda_intel"   # the kernel's HDA bus driver: ca0132 cards bind to it
+AE, CA0132 = "ae", "ca0132"   # driver families: ours, the kernel's ca0132 codec driver
+DRIVERS = (AE, CA0132)
+CA0132_CODEC = 0x11020011     # the CA0132 codec's Vendor Id (/proc/asound/<id>/codec#N)
 CREATIVE = 0x1102
 DEFAULT_ID = "AE9"     # what card_id() says when no card is found (as before detection)
 ROOT = "/"             # tests point this at a fake tree (testing.fake_sound_tree)
@@ -59,6 +74,7 @@ class Model:
     pci_devices: tuple = (0x0010, 0x0012)   # Creative PCI device ids its INF lists
                                             # (0x0010 on every AE-9 / AE-7 seen; facts
                                             # only: the driver binding decides)
+    driver: str = AE           # driver family: AE (ours) or CA0132 (the kernel's)
 
     def __str__(self):
         return self.short
@@ -150,16 +166,76 @@ MODELS = {
 }
 
 
+# The cards the kernel's ca0132 driver runs (driver family CA0132), from its
+# source (sound/hda/codecs/ca0132.c, torvalds/linux master, 2026-12-16). Same
+# feature words as above, plus:
+#   hp_gain          "software" (an "AE-5: Headphone Gain" enum) or "zxr_600"
+#                    (the ZxR's "ZxR: 600 Ohm Gain" switch)
+#   speaker_setup    "basic": Bass Redirection, its crossover and full-range
+#                    speakers; no levels or distances
+# Nothing has a head unit, Direct Mode, DSD, an encoder or our rates. The
+# AE-5 / AE-7 share their keys with the "ae" models (same card, other driver).
+def _ca0132(**over):
+    f = {"head_unit": False, "optical_in": False, "direct_51": False, "dsd": False,
+         "hp_gain": None, "dsp_51_analog": True, "optical_out_max": None,
+         "dac_filters": 0, "lighting": False, "encoder": False, "aux_in": False,
+         "line_in": True, "input_select": True, "front_mic": True,
+         "speaker_setup": "basic", "dsp_rates": None, "direct_rates": None,
+         "direct_channels": None, "mic_rates": None, "whu_rates": None, "formats": None}
+    f.update(over)
+    return f
+
+
+CA0132_MODELS = {
+    "sbz": Model("sbz", "SB Z", "Sound Blaster Z", "", "sbz", (), True, provisional=True,
+                 driver=CA0132, features=_ca0132(optical_in=True)),
+    "zxr": Model("zxr", "SB ZxR", "Sound Blaster ZxR", "", "zxr", (), True, provisional=True,
+                 driver=CA0132, features=_ca0132(
+                     hp_gain="zxr_600",
+                     line_in=False,         # on the DBPro daughterboard: no Input Source
+                     input_select=False, front_mic=False)),
+    "r3d": Model("r3d", "Recon3D", "Sound Blaster Recon3D", "", "r3d", (), True,
+                 provisional=True, driver=CA0132, features=_ca0132(optical_in=True)),
+    "r3di": Model("r3di", "Recon3Di", "Sound Blaster Recon3Di", "", "r3di", (), True,
+                  provisional=True, driver=CA0132, features=_ca0132()),   # on the motherboard
+    "ae5": Model("ae5", "AE-5", "Sound Blaster AE-5", "", "ae5", (), True, provisional=True,
+                 pci_devices=(0x0012,), driver=CA0132, features=_ca0132(
+                     hp_gain="software", dac_filters=3,
+                     lighting=True)),       # "AE-5 LED Strip": newer kernels only
+    "ae7": Model("ae7", "AE-7", "Sound Blaster AE-7", "", "ae7", (), True, provisional=True,
+                 driver=CA0132, features=_ca0132(
+                     hp_gain="software", dac_filters=3,
+                     front_mic=False)),     # its controls are named "AE-5: ..."
+}
+
+# The kernel's quirk table (ca0132_quirks[], SND_PCI_QUIRK): PCI subsystem
+# (vendor, device) -> model key. Its laptop rows (Alienware) and
+# "generic" boards get no alt controls, and aren't here.
+CA0132_QUIRKS = {
+    (0x1102, 0x0010): "sbz", (0x1102, 0x0023): "sbz", (0x1102, 0x0027): "sbz",
+    (0x1102, 0x0033): "sbz",          # "Sound Blaster ZxR" in the table, sbz until its codec says
+    (0x1458, 0xA016): "r3di", (0x1458, 0xA026): "r3di", (0x1458, 0xA036): "r3di",
+    (0x3842, 0x1038): "r3di", (0x3842, 0x104B): "r3di", (0x3842, 0x1055): "r3di",
+    (0x1102, 0x0013): "r3d", (0x1102, 0x0018): "r3d",
+    (0x1102, 0x0051): "ae5", (0x1102, 0x0191): "ae5",
+    (0x1102, 0x0081): "ae7",
+}
+# sbz_detect_quirk(): a Z whose codec Subsystem Id says otherwise
+ZXR_CODEC, ZXR_DBPRO_CODEC = 0x11020033, 0x1102003F   # the DBPro daughterboard: no model
+
+
 @dataclass(frozen=True)
 class Card:
-    """One card bound to the AE driver."""
+    """One card bound to the AE driver, or (on request) to ca0132."""
     index: int                 # ALSA card number (cardN)
     id: str                    # ALSA card id, "AE9"
     model: Model
     longname: str = ""         # "Creative Labs Sound Blaster AE-9 at 0x... irq 44"
     subsystem: int | None = None   # PCI subsystem device, 0x0071
     source: str = ""           # what identified it: card_model / card_id / longname / subsys
+                               # (ca0132: subsys / codec_subsys)
     root: str = field(default="/", compare=False, repr=False)
+    codec_subsystem: int | None = None   # ca0132: the codec's Subsystem Id, 0x11020033
 
     @property
     def short(self):
@@ -176,6 +252,11 @@ class Card:
     @property
     def features(self):
         return self.model.features
+
+    @property
+    def driver(self):
+        """The driver family: AE (ours) or CA0132 (the kernel's)."""
+        return self.model.driver
 
     def has(self, feature):
         return self.model.has(feature)
@@ -319,11 +400,65 @@ def _pci_driver(dev):
         return None
 
 
-def find_cards(root=None, supported_only=True, card_model=None):
+def _codecs(proc_dir):
+    """[(Vendor Id, Subsystem Id, codec name)] of a card's codec#N files, in order."""
+    out = []
+    try:
+        names = sorted((n for n in os.listdir(proc_dir) if re.fullmatch(r"codec#\d+", n)),
+                       key=lambda n: int(n[6:]))
+    except OSError:
+        return out
+    for n in names:
+        text = _read(os.path.join(proc_dir, n)) or ""
+        fields = dict(re.findall(r"^(Codec|Vendor Id|Subsystem Id):\s*(.*?)\s*$", text, re.M))
+        out.append((_hex(fields.get("Vendor Id")), _hex(fields.get("Subsystem Id")),
+                    fields.get("Codec", "")))
+    return out
+
+
+def ca0132_identify(pci_subsys, codec_subsys):
+    """(model, source) of a ca0132 codec as the kernel picks its quirk, or
+    (None, None): the PCI subsystem (vendor, device) in CA0132_QUIRKS, else
+    the codec's own Subsystem Id; a Z whose codec says ZxR is a ZxR (the
+    DBPro daughterboard's codec is no model)."""
+    key, source = CA0132_QUIRKS.get(tuple(pci_subsys or ())), "subsys"
+    if key is None and codec_subsys is not None:
+        key, source = CA0132_QUIRKS.get((codec_subsys >> 16, codec_subsys & 0xFFFF)), "codec_subsys"
+    if key == "sbz" and codec_subsys in (ZXR_CODEC, ZXR_DBPRO_CODEC):
+        key, source = ("zxr" if codec_subsys == ZXR_CODEC else None), "codec_subsys"
+    return (CA0132_MODELS[key], source) if key else (None, None)
+
+
+def _ca0132_card(index, card_dir, root, names):
+    """A card on snd_hda_intel whose codec is a CA0132 the kernel gives alt
+    controls, or None."""
+    card_id = _read(os.path.join(card_dir, "id")) or ""
+    if not card_id:
+        return None
+    dev = os.path.join(card_dir, "device")
+    pci = (_hex(_read(os.path.join(dev, "subsystem_vendor"))),
+           _hex(_read(os.path.join(dev, "subsystem_device"))))
+    pci = pci if None not in pci else None
+    for vendor, codec_subsys, _name in _codecs(os.path.join(root, "proc", "asound", card_id)):
+        if vendor != CA0132_CODEC:
+            continue
+        model, source = ca0132_identify(pci, codec_subsys)
+        if model:
+            return Card(index, card_id, model, names.get(index, ("", ""))[1],
+                        pci[1] if pci else None, source, root, codec_subsys)
+    return None
+
+
+def find_cards(root=None, supported_only=True, card_model=None, drivers=(AE,)):
     """Every card bound to the AE driver, by ALSA card number. `card_model`:
     {index: the driver's "Card Model" value}, once the driver has that control.
-    `supported_only=False` also returns reserved models (an AE-5)."""
+    `supported_only=False` also returns reserved models (an AE-5).
+    `drivers`: the driver families to look for; (AE, CA0132) adds the cards
+    the kernel's ca0132 driver runs (opt-in: the default finds ours only)."""
     root = ROOT if root is None else root
+    unknown = set(drivers) - set(DRIVERS)
+    if unknown:
+        raise ValueError(f"unknown driver family: {sorted(unknown)} (known: {DRIVERS})")
     sys_sound = os.path.join(root, "sys", "class", "sound")
     try:
         entries = os.listdir(sys_sound)
@@ -336,7 +471,13 @@ def find_cards(root=None, supported_only=True, card_model=None):
         if not m:
             continue
         index, card_dir = int(m.group(1)), os.path.join(sys_sound, entry)
-        if _driver(card_dir) != DRIVER:
+        bound = _driver(card_dir)
+        if bound == HDA_INTEL and CA0132 in drivers:
+            card = _ca0132_card(index, card_dir, root, names)
+            if card:
+                cards.append(card)
+            continue
+        if bound != DRIVER or AE not in drivers:
             continue
         card_id = _read(os.path.join(card_dir, "id")) or ""
         dev = os.path.join(card_dir, "device")

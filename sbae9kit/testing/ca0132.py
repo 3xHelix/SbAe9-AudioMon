@@ -1,0 +1,190 @@
+# SPDX-License-Identifier: GPL-2.0-only
+"""The kernel's ca0132 driver's mixer controls, for tests: the Sound Blaster
+Z, ZxR, Recon3D, Recon3Di, AE-5 and AE-7 (boards.CA0132_MODELS).
+
+Built from the kernel source, not from a card (sound/hda/codecs/ca0132.c and
+sound/hda/common/codec.c, torvalds/linux master, read 2026-12-16): names,
+types, counts, ranges, enum items and start values as ca0132_build_controls()
+adds them, per quirk. Replace with a real `amixer -c N contents` dump once an
+owner sends one. What the source can't say, and is a guess here:
+
+  - the HD-audio amp ranges (Front / Surround / Center / LFE / Master,
+    Capture, What U Hear: 0-90, 0x5a = 0 dB, as CA0132 dumps show);
+  - the jack controls ("... Jack", iface CARD): they come from each board's
+    pin config, and are left out;
+  - IEC958 Playback / Capture Default's start bytes.
+
+ca0132 greys nothing out (no inactive flags), and has no Direct Mode or SBX
+rule: FakeCa0132Mixer turns FakeMixer's driver rules off. Its quirks that an
+app can see:
+
+  - the AE-7's "Input Source" lists three items but takes only the first two
+    (no front microphone): a write of the third changes nothing, no event;
+  - an enum write past its items changes nothing (the driver's put returns 0);
+  - "Wedge Angle Capture Volume" starts at 10, below its own minimum (20);
+  - the effect switches start from the wrong field (ca0132_effects[].reqs[0]
+    instead of the default): FX: Surround reads off, the rest on;
+  - "AE-5 LED Strip" / "... Count" (iface CARD) are only in newer kernels
+    (not Fedora's 7.3.8): controls("ae5", led_strip=False) for those.
+"""
+
+from .. import mixer as alsa
+from .mixer import FakeMixer
+
+BOOL, INT, ENUM, BYTES, IEC958 = (alsa.TYPE_BOOLEAN, alsa.TYPE_INTEGER, alsa.TYPE_ENUMERATED,
+                                  alsa.TYPE_BYTES, alsa.TYPE_IEC958)
+AMP_MAX = 90           # HD-audio amp steps (a guess from dumps: not in the source)
+
+MODELS = ("sbz", "zxr", "r3d", "r3di", "ae5", "ae7")
+EQ_PRESETS = ("Flat", "Acoustic", "Classical", "Country", "Dance", "Jazz", "New Age", "Pop",
+              "Rock", "Vocal")
+VOICEFX_PRESETS = ("Neutral", "Female2Male", "Male2Female", "ScrappyKid", "Elderly", "Orc",
+                   "Elf", "Dwarf", "AlienBrute", "Robot", "Marine", "Emo", "DeepVoice",
+                   "Munchkin")
+# "%s %s" of the preset name and " Ohms)": two spaces, as the driver has it
+HP_GAIN = ("Low (16-31  Ohms)", "Medium (32-149  Ohms)", "High (150-600  Ohms)")
+SOUND_FILTER = ("Slow Roll Off", "Minimum Phase", "Fast Roll Off")
+INPUT_SOURCE = ("Microphone", "Line In", "Front Microphone")
+CHANNEL_CONFIG = ("2.0", "2.1", "4.0", "4.1", "5.1")
+OUT_EFFECTS = ("Surround", "Crystalizer", "Dialog Plus", "Smart Volume", "X-Bass", "Equalizer")
+IN_EFFECTS = ("Echo Cancellation", "Voice Focus", "Mic SVM", "Noise Reduction")
+# switches' start values: reqs[0] != 0 (the driver's own slip, see above)
+_FX_ON = {"Surround": False, "Crystalizer": True, "Dialog Plus": True, "Smart Volume": True,
+          "X-Bass": True, "Equalizer": True, "Echo Cancellation": False, "Voice Focus": True,
+          "Mic SVM": True, "Noise Reduction": True}
+_SLIDERS = {"Surround": 67, "Crystalizer": 65, "Dialog Plus": 50, "Smart Volume": 74,
+            "X-Bass": 50}
+_CON_MASK = [0x0F, 0xFF] + [0] * 22
+_PRO_MASK = [0x0F] + [0] * 23
+_STATUS = [0x04, 0x82, 0x00, 0x02] + [0] * 20
+
+
+def _c(name, type_, value, count=1, min_=0, max_=1, items=(), writable=True, **where):
+    spec = {"name": name, "type": type_, "count": count, "min": min_, "max": max_,
+            "items": list(items), "writable": writable, "inactive": False, "value": value}
+    spec.update(where)
+    return spec
+
+
+def _enum(name, items, value=0):
+    return _c(name, ENUM, value, max_=len(items) - 1, items=items)
+
+
+def _vol(name, value=AMP_MAX, count=2, max_=AMP_MAX, min_=0):
+    return _c(name, INT, value if count == 1 else [value] * count, count, min_, max_)
+
+
+def _sw(name, value=True, count=1):
+    return _c(name, BOOL, value if count == 1 else [value] * count, count)
+
+
+def controls(model, led_strip=True):
+    """The control specs (FakeMixer's spec=) of a ca0132 card, in the order
+    the driver adds them. `model`: a boards.CA0132_MODELS key. `led_strip`:
+    the AE-5's LED strip controls (newer kernels)."""
+    if model not in MODELS:
+        raise ValueError(f"not a ca0132 model: {model!r} (known: {MODELS})")
+    mmio = model != "r3di"                 # use_pci_mmio: every card but the Recon3Di
+    out = [
+        # desktop_mixer / r3di_mixer
+        _vol("Front Playback Volume"), _sw("Front Playback Switch", count=2),
+        _vol("Surround Playback Volume"), _sw("Surround Playback Switch", count=2),
+        _vol("Center Playback Volume", count=1), _sw("Center Playback Switch"),
+        _vol("LFE Playback Volume", count=1), _sw("LFE Playback Switch"),
+        _vol("Capture Volume"), _sw("Capture Switch", count=2),
+        _vol("What U Hear Capture Volume"), _sw("What U Hear Capture Switch", count=2),
+        _sw("HP/Speaker Auto Detect Playback Switch"),
+        # the virtual master over Front / Surround / Center / LFE
+        _vol("Master Playback Volume", count=1), _sw("Master Playback Switch"),
+    ]
+    for fx in OUT_EFFECTS:
+        out.append(_sw(f"FX: {fx} Playback Switch", _FX_ON[fx]))
+    for fx in IN_EFFECTS:
+        if fx == "Echo Cancellation" and mmio:
+            continue                       # "Desktop cards break if Echo Cancellation is used"
+        out.append(_sw(f"FX: {fx} Capture Switch", _FX_ON[fx]))
+    out += [
+        _enum("FX: Smart Volume Setting", ("Normal", "Loud", "Night")),
+        _enum("FX: Equalizer Preset Switch", EQ_PRESETS),
+        _sw("Enable OutFX Playback Switch", True),     # the SBX switch
+        _sw("Enable InFX Capture Switch", False),      # CrystalVoice
+    ]
+    for fx, level in _SLIDERS.items():
+        out.append(_c(f"FX: {fx} Playback Volume", INT, level, max_=100))
+    out += [
+        _c("FX: X-Bass Crossover Playback Volume", INT, 8, min_=1, max_=100),   # 8 = 80 Hz
+        _enum("VoiceFX Capture Switch", VOICEFX_PRESETS),
+        _enum("Output Select", ("Speakers", "Headphone")),
+        _enum("Surround Channel Config", CHANNEL_CONFIG),
+        _sw("Full-Range Front Speakers", True), _sw("Full-Range Rear Speakers", True),
+        _c("Bass Redirection Crossover", INT, 8, min_=1, max_=100),
+        _sw("Bass Redirection", False),
+        _enum("Mic Boost Capture Switch", ("0 dB", "10 dB", "20 dB", "30 dB")),
+    ]
+    if model != "zxr":                     # the ZxR has a mic input only
+        out.append(_enum("Input Source", INPUT_SOURCE))
+    if model == "ae5" and led_strip:
+        out += [_c("AE-5 LED Strip", BYTES, [0] * 300, count=300, max_=0, iface=alsa.IFACE_CARD),
+                _c("AE-5 LED Strip Count", INT, 10, min_=1, max_=100, iface=alsa.IFACE_CARD)]
+    if model in ("ae5", "ae7"):            # the AE-7 gets the AE-5's names
+        out += [_enum("AE-5: Headphone Gain", HP_GAIN), _enum("AE-5: Sound Filter", SOUND_FILTER)]
+    if model == "zxr":
+        out.append(_sw("ZxR: 600 Ohm Gain", False))
+    # tuning controls (ENABLE_TUNING_CONTROLS is on in the source)
+    # Wedge Angle starts at 10, below its 20-180 range: the driver stores
+    # "30 - 20" and its get doesn't add the 20 back
+    out += [_c("Wedge Angle Capture Volume", INT, 10, min_=20, max_=180),
+            _c("SVM Level Capture Volume", INT, 74, max_=100)]
+    for band in range(10):                 # 0-48 = -24..+24 dB, 24 = 0 dB
+        out.append(_c(f"EQ Band{band} Playback Volume", INT, 24, max_=48))
+    digital_out = model != "zxr"           # the ZxR's S/PDIF is on its DBPro board
+    digital_in = model in ("sbz", "r3d")
+    if digital_out:
+        out += [_c("IEC958 Playback Con Mask", IEC958, list(_CON_MASK), max_=0, writable=False),
+                _c("IEC958 Playback Pro Mask", IEC958, list(_PRO_MASK), max_=0, writable=False),
+                _c("IEC958 Playback Default", IEC958, list(_STATUS), max_=0),
+                _sw("IEC958 Playback Switch", True),
+                _sw("IEC958 Default PCM Playback Switch", False)]
+    if digital_in:
+        out += [_sw("IEC958 Capture Switch", True),
+                _c("IEC958 Capture Default", IEC958, list(_STATUS), max_=0, writable=False)]
+    # channel maps (iface PCM): the analog PCM's own 6-channel map, then the
+    # HD-audio core's for the other PCMs (What U Hear 2, digital 1)
+    pcm = alsa.IFACE_PCM
+    out.append(_c("Playback Channel Map", INT, [0] * 6, count=6, max_=36, writable=False,
+                  iface=pcm, device=0))
+    out.append(_c("Capture Channel Map", INT, [0] * 2, count=2, max_=36, writable=False,
+                  iface=pcm, device=2))
+    if digital_out:
+        out.append(_c("Playback Channel Map", INT, [0] * 2, count=2, max_=36, writable=False,
+                      iface=pcm, device=1))
+    if digital_in:
+        out.append(_c("Capture Channel Map", INT, [0] * 2, count=2, max_=36, writable=False,
+                      iface=pcm, device=1))
+    return out
+
+
+class FakeCa0132Mixer(FakeMixer):
+    """A FakeMixer of a ca0132 card: controls(model), no driver rules (ca0132
+    greys nothing out), and the driver's refusals (see above)."""
+
+    def __init__(self, model="sbz", idx=0, led_strip=True, **kw):
+        kw.setdefault("driver_rules", False)
+        super().__init__(idx, spec=controls(model, led_strip), **kw)
+        self.model = model
+
+    def _refused(self, c, value):
+        if c.type != alsa.TYPE_ENUMERATED:
+            return False
+        if isinstance(value, str):
+            value = c.items.index(value) if value in c.items else len(c.items)
+        limit = 2 if (self.model == "ae7" and c.name == "Input Source") else len(c.items)
+        return not 0 <= int(value) < limit
+
+    def set(self, key, value):
+        c = self._control(key)
+        if self._refused(c, value):
+            self._writable(c)
+            self.writes.append((c.name, value))   # the write happened; the driver ignored it
+            return
+        super().set(key, value)

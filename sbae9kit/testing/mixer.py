@@ -105,6 +105,7 @@ class FakeMixer:
         self.lost = False        # lose_card() / reload_card(): calls raise CardLost
         self.card_back = False   # reload_card(): the card is back (for a fake ae9.card_present)
         self.answering = True    # stop_answering(): writes fail with a plain ENODEV
+        self.closed = False      # close(): calls fail as the real mixer's do (kit 0.7.0)
         FakeMixer.last = self
 
     # sbae9kit.mixer.Mixer API: a control is a name, a numid or a Control
@@ -127,6 +128,8 @@ class FakeMixer:
     def _live(self):
         if self.lost:
             raise alsa.CardLost(self.card_index)
+        if self.closed:
+            raise alsa.AlsaError(errno.ENODEV, f"hw:{self.card_index}: mixer closed")
 
     def _writable(self, c):
         self._live()
@@ -184,6 +187,8 @@ class FakeMixer:
         if self.lost and not self._events:
             self.close()   # the real mixer lets go of the card: stop watching the fd
             raise alsa.CardLost(self.card_index)
+        if self.closed:
+            self._live()
         try:
             while os.read(self._r, 4096):
                 pass
@@ -202,6 +207,11 @@ class FakeMixer:
         return self.by_numid.get(numid)
 
     def close(self):
+        """As the real one: safe to call twice; get / set / subscribe /
+        read_events / rescan / refresh_info then raise AlsaError(ENODEV)
+        ("mixer closed"), or CardLost if the card was lost; has() and
+        named() still answer."""
+        self.closed = True
         for fd in (self._r, self._w):
             try:
                 os.close(fd)
