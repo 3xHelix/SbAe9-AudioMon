@@ -236,3 +236,6 @@ def card_info():
 
 
 DRIVER_VERSION = "0.13.1"   # the driver the live fixtures (LIVE_*) were taken on
+# Checked against 0.14.1 (2026-12-15): the same 75 controls, types, ranges
+# and items; only the card's state differed. The fake's EQ rule follows
+# 0.14.0 on (FakeMixer eq_alone).

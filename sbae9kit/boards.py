@@ -110,28 +110,35 @@ MODELS = {
         "speaker_setup": True, "dsp_rates": None, "direct_rates": None,
         "direct_channels": None, "mic_rates": None, "whu_rates": None, "formats": None}),
     "ae7": Model("ae7", "AE-7", "Sound Blaster AE-7", "AE7", "ae7", (0x0081,), True,
-                 provisional=True, features={     # driver 0.14.0
+                 # driver 0.14.1. Provisional: the driver still calls the AE-7
+                 # experimental (ae7=1); untested there: 6-channel What U Hear,
+                 # Line-In mode, Line-In Capture Volume, passthrough on a receiver
+                 provisional=True, features={
         "head_unit": False, "optical_in": False, "direct_51": False,
-        "dsd": False,                     # the driver has no DSD
+        "dsd": False,                     # none released (opt-in ae7_dsd is in development)
         "hp_gain": "software", "hp_gain_names": _SW_GAIN, "dsp_51_analog": True,
         "optical_out_max": 96000,         # PCM 4, "AE-7 Optical Out", 44.1-96 kHz (its
                                           # converter tops out at 96), 16/24-bit; silent
-                                          # while Direct Mode plays 44.1 / 88.2 kHz (AE-7 only)
+                                          # while Direct Mode plays 44.1 / 88.2 kHz (AE-7 only);
+                                          # Optical Out Mirror Switch from 0.14.1 (card-tested in
+                                          # DSP mode): read the control, it's absent on 0.14.0
         "dac_filters": 3,
         "dac_filter_names": ("Fast Roll Off", "Slow Roll Off", "Minimum Phase"),
         "lighting": False,
-        "encoder": False,                 # no Dolby / DTS encoder yet (needs 6-channel What
-                                          # U Hear): gate on this, not on PCM 4 existing
+        "encoder": False,                 # no real-time Dolby / DTS encoder control (0.14.1 has
+                                          # passthrough through ae9-optical-passthrough only):
+                                          # gate on this, not on PCM 4 existing
         "aux_in": False, "line_in": True,
-        "input_select": True,             # Line-In through it is experimental in 0.14.0
+        "input_select": True,             # Line-In through it is experimental (0.14.1)
         "front_mic": False,
-        "speaker_setup": True,            # levels cut only (max 0 dB): read the control's range
+        "speaker_setup": True,            # levels cut only (max 0 dB), distances to 200 cm
+                                          # (the AE-9: 500): read the controls' ranges
         "dsp_rates": (44100, 48000, 88200, 96000),   # 48 kHz only at the driver's test levels
         "direct_rates": (44100, 48000, 88200, 96000, 192000, 384000),   # no 176.4
         "direct_channels": 2,
         "mic_rates": (44100, 48000, 96000),   # checked; the driver also offers 16 and 88.2
                                               # kHz (test rates), 48 only with CrystalVoice on
-        "whu_rates": (44100, 48000),
+        "whu_rates": (44100, 48000),     # 6 channels at 48 kHz from 0.14.1 (untested)
         "formats": ("S32_LE",)}),
     "ae5": Model("ae5", "AE-5", "Sound Blaster AE-5", "AE5", "ae5", (0x0051, 0x0191), False,
                  provisional=True, pci_devices=(0x0012,), features={

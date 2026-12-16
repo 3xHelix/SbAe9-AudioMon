@@ -31,23 +31,30 @@ def load_controls(name=CONTROLS):
         return json.load(f)
 
 
-# The driver's two-stage rule for its DSP controls (creative_ae9_fx.c,
-# fx_update_active(), as in Windows): Direct Mode off makes SBX and the speaker
-# controls usable; SBX on (with Direct Mode off) makes the effects and EQ usable.
+# The driver's rule for its DSP controls (creative_ae9_fx.c, fx_update_active()
+# and fx_eq_path(), as in Windows): Direct Mode off makes SBX and the speaker
+# controls usable; SBX on (with Direct Mode off) makes the effects usable. The
+# EQ (switch, bands, pre-gain, preset) needs Direct Mode off and SBX on or,
+# from driver 0.14.0 (both boards' EQ_ALONE), Scout Mode off (`eq_alone`).
 # The rest are inactive: greyed out, writes kept for later. SBX itself is locked
 # while Direct Mode is on: a write is refused and the value snaps back.
 DIRECT = "Direct Mode Switch"
 SBX = "SBX Switch"
+SCOUT = "Scout Mode Switch"
+EQ_PREFIXES = ("EQ ",)
 SPEAKER_PREFIXES = ("Speaker Config", "Bass Redirect ", "Speaker Level ", "Speaker Distance ",
                     "Headphone Profile")
-EFFECT_PREFIXES = ("FX ", "EQ ", "Scout Mode ")
+EFFECT_PREFIXES = ("FX ", "Scout Mode ")
 
 
 def dsp_stage(name):
     """Which stage of the rule gates a control: "sbx" (Direct Mode off),
-    "effects" (and SBX on), or None (not gated)."""
+    "effects" (and SBX on), "eq" (and SBX on, or Scout Mode off with
+    eq_alone), or None (not gated)."""
     if name == SBX or name.startswith(SPEAKER_PREFIXES):
         return "sbx"
+    if name.startswith(EQ_PREFIXES):
+        return "eq"
     if name.startswith(EFFECT_PREFIXES):
         return "effects"
     return None
@@ -58,13 +65,16 @@ class FakeMixer:
     .writes; FakeMixer.last is the newest one (apps make their own)."""
     last = None
 
-    def __init__(self, idx=0, spec=None, driver_rules=None, live=False):
+    def __init__(self, idx=0, spec=None, driver_rules=None, live=False, eq_alone=True):
         """`live`: the whole card as the driver has it today (LIVE_CONTROLS)
         instead of the 0.6.8 snapshot (CONTROLS), the default. `driver_rules`:
         follow the driver's Direct Mode / SBX rule for inactive flags (above);
         on by default with `live` (driver 0.12.13 on has the rule), off
-        otherwise (driver 0.6.8 never greyed anything out)."""
+        otherwise (driver 0.6.8 never greyed anything out). `eq_alone`: the
+        EQ works with SBX off unless Scout Mode is on (driver 0.14.0 on);
+        False for the older rule (EQ only with SBX on)."""
         self.driver_rules = live if driver_rules is None else driver_rules
+        self.eq_alone = eq_alone
         self.controls, self.by_numid, self.values = {}, {}, {}
         for i, s in enumerate(spec or load_controls(LIVE_CONTROLS if live else CONTROLS)):
             c = alsa.Control(numid=i + 1, name=s["name"], type=s["type"], count=s["count"],
@@ -148,7 +158,7 @@ class FakeMixer:
     def _store(self, name, value):
         self.values[name] = value
         self._event(self.controls[name].numid, alsa.EVENT_MASK_VALUE)
-        if self.driver_rules and name in (DIRECT, SBX):
+        if self.driver_rules and name in (DIRECT, SBX, SCOUT):
             self.apply_driver_rules()
 
     def _direct(self):
@@ -159,11 +169,13 @@ class FakeMixer:
         the driver does; an INFO event for each one that changes."""
         sbx_ok = not self._direct()
         fx_ok = sbx_ok and bool(self.values.get(SBX, False))
+        ok = {"sbx": sbx_ok, "effects": fx_ok,
+              "eq": fx_ok or (sbx_ok and self.eq_alone and not self.values.get(SCOUT, False))}
         for c in sorted(self.controls.values(), key=lambda c: c.numid):
             stage = dsp_stage(c.name)
             if stage is None:
                 continue
-            inactive = not (sbx_ok if stage == "sbx" else fx_ok)
+            inactive = not ok[stage]
             if c.inactive != inactive:
                 c.inactive = inactive
                 self._event(c.numid, alsa.EVENT_MASK_INFO)

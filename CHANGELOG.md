@@ -17,6 +17,13 @@ Blaster AE-9. A debugging companion to
   (driver 0.14.1). ONE-SIDED now judges it by the direct rules, without SBX
   or the speaker setup, and the output line doesn't claim the headphone mix.
 
+### Changed
+
+- SbAe9-Kit 0.4.8: the copy check fails a copy made from uncommitted kit
+  files or one with stray `.pyc` files; the test mixer follows driver
+  0.14.0's EQ rule (the EQ works with SBX off unless Scout Mode is on);
+  AE-7 notes for driver 0.14.1.
+
 ### Tests
 
 - The PipeWire restart grace, What U Hear's wiring grace, the hold while a
