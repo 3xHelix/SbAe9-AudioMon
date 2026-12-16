@@ -339,8 +339,8 @@ class AE9View(QWidget):
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(14)
         self.fixed = {}
+        self.card_sig = core.card_signature()     # first: a redetect in between costs a rebuild, not a stale view
         self.card = core.card()
-        self.card_sig = core.card_signature()
         self.taps = card_taps(self.card)
         self.dsp_rates = (self.card and self.card.model.features.get("dsp_rates")) or (48000, 96000)
         # with two of our cards, meter only the detected one's nodes
@@ -517,7 +517,13 @@ class AE9View(QWidget):
         self.stopped = True     # no more ticks; the page rebuilds us next
         found = ", ".join(f"{c.short} (card {c.index})" for c in core.cards()) or "none"
         self.log(f"Cards changed (now: {found}); rebuilding meters")
-        QTimer.singleShot(0, self.win.monitor.rebuild)
+        QTimer.singleShot(0, self._rebuild_if_current)
+
+    def _rebuild_if_current(self):
+        """The queued rebuild, unless the window stopped (or rebuilt us) meanwhile."""
+        page = self.win.monitor
+        if page.view is self and not getattr(self.win, "_stopped", False):
+            page.rebuild()
 
     def _card_bits(self, key, node):
         """The bits the card itself uses on a fixed tap, or None to go by the
@@ -711,6 +717,11 @@ class AE9View(QWidget):
         found = find_ae9(snap, self.match_card)
         sink = found["monitor"]
         self.pending = {k: t for k, t in self.pending.items() if now - t < 10.0}
+        # a link we made dies with either port; forget it then, before PipeWire can
+        # hand the freed port id to someone else's node (and a hand-made link)
+        ports = {p.id for plist in snap.node_ports.values() for p in plist}
+        for pairs in self.made.values():
+            pairs -= {p for p in pairs if p[0] not in ports or p[1] not in ports}
 
         # Card nodes coming and going
         for key, title, _, _ in self.taps:
@@ -874,9 +885,9 @@ class AE9View(QWidget):
             if pair not in wanted and now - self.pending.get(("rm", lid), -10) > 3.0:
                 self.pending[("rm", lid)] = now
                 self.linker.unlink(lid)
-        # forget a link we made once it's gone and no longer wanted (or never came)
-        made -= {p for p in made if p not in wanted and p not in existing
-                 and now - self.pending.get(p, -10) > 3.0}
+        # forget a link we made once it's gone and no longer wanted, and its request
+        # is old enough (10 s) that the link worker can't still be making it
+        made -= {p for p in made if p not in wanted and p not in existing and p not in self.pending}
         return bool(wanted) and wanted <= existing.keys()
 
     def stop(self):

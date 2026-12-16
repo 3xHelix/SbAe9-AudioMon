@@ -196,6 +196,17 @@ class CardsChangeWhileRunning(MonitorTest):
         self.assertEqual(self.view.match_card.index, 1)
         self.assertEqual(self.view.match_card, core.card())
 
+    def test_queued_rebuild_skipped_once_stale(self):
+        """The rebuild is queued; if the window stopped or rebuilt first, skip it."""
+        old = self.view
+        self.win.monitor.rebuild()                    # something else rebuilt first
+        new = self.view
+        old._rebuild_if_current()
+        self.assertIs(self.view, new)
+        self.win.stop()                               # the window stopped (a new palette)
+        new._rebuild_if_current()
+        self.assertIs(self.view, new)
+
     def test_same_cards_keep_the_view(self):
         """A look that finds the same cards (the usual reload) changes nothing."""
         old = self.view

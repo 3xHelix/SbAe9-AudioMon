@@ -21,7 +21,8 @@ Blaster AE-9. A debugging companion to
   AudioMon made from the old node are removed. Before, the meter added both
   together, which skewed SILENT, ONE-SIDED and GATED, and could hold the old
   node open while the card should idle. Links made by hand are still left
-  alone.
+  alone, even on a port id PipeWire reused from a node AudioMon had linked,
+  and a link that lands late from the old node is still removed.
 - A new app stream that PipeWire gives a just-freed node id is shown and
   logged as a new stream (by its `object.serial`), not as the old app's.
   Stale link requests are forgotten after 10 s.

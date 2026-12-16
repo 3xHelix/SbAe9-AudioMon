@@ -74,6 +74,44 @@ class TapMovesToAnotherNode(MonitorTest):
         self.assertIn(lid, self.pw.objects)
         self.assertNotIn(("unlink", lid), self.pw.calls)
 
+    def test_hand_link_on_a_reused_port_id_stays(self):
+        """Our What U Hear node goes; PipeWire gives its freed port id to another
+        node, which is linked into our meter by hand. That link isn't ours."""
+        a = self._add(PROFILE)
+        self.pw.add_stream("mpv", "song.flac", -12)
+        self.assertTrue(wait_until(lambda: self.view.present.get("wuh") == a and self.wired("wuh")))
+        fl = [p["id"] for p in self.pw.ports(a) if p["info"]["props"]["audio.channel"] == "FL"][0]
+        self.pw._remove_node(a)
+        self.pw._bump()
+        self.assertTrue(wait_until(lambda: self.view.present.get("wuh") is None))
+        process(500)
+        saved = self.pw._next_id
+        self.pw._next_id = a - 1                      # the freed ids handed out again
+        x = self.pw._node({"node.name": "some.other.source", "media.class": "Audio/Source"})
+        xp = self.pw._port(x, "out", "capture_FL", "FL")
+        self.pw._next_id = saved
+        self.assertEqual(xp, fl)
+        lid = self.pw.link_external(xp, self.meter_ports()["input_FL"])     # by hand
+        b = self._add(LEGACY)                         # What U Hear comes back
+        self.assertTrue(wait_until(lambda: self.view.present.get("wuh") == b and self.wired("wuh")))
+        process(1500)
+        self.assertIn(lid, self.pw.objects, "a hand-made link was removed")
+
+    def test_a_late_link_from_the_old_node_is_still_removed(self):
+        """The link worker runs one pw-link at a time (up to 5 s each): a link
+        asked for before the move can appear after it, and is still ours."""
+        a, b = self.move()
+        self.assertTrue(wait_until(lambda: not self.links_from(a)))
+        made = self.view.made["sbae9-audiomon.ae9.wuh"]
+        pair = ([p["id"] for p in self.pw.ports(a) if p["info"]["props"]["audio.channel"] == "FL"][0],
+                self.meter_ports()["input_FL"])
+        made.add(pair)                                # asked for 5 s ago, not made yet
+        self.view.pending[pair] = time.monotonic() - 5.0
+        process(600)
+        self.assertIn(pair, made, "forgotten while the link worker may still make it")
+        self.pw.link_external(*pair)                  # the slow pw-link lands now
+        self.assertTrue(wait_until(lambda: not self.links_from(a)), "the late link stays")
+
 
 class StreamIdReused(MonitorTest):
     def _stream(self, serial):
