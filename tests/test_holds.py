@@ -45,6 +45,18 @@ class DirectStreamOnAnAE9(MonitorTest):
         self.assertFalse(self.dsp(False, S44))         # switched off under a 44.1 kHz stream
         self.assertFalse(self.dsp(False, S192))
 
+    def test_multichannel_stream_goes_direct_on_an_ae9(self):
+        """Only the AE-7 keeps a stream in the DSP after Direct Mode goes on."""
+        self.addCleanup(support.set_stream, "closed")
+        support.CONTROLS.set("Direct Mode Switch", "off")
+        self.assertTrue(wait_until(lambda: self.view.driver_state.get("Direct Mode Switch") == "off"))
+        self.pw.add_stream("mpv", "film.mkv", -12)
+        support.set_stream(HW.replace("channels: 2", "channels: 6").format(rate=48000))
+        self.assertTrue(wait_until(lambda: "6 ch" in (self.view.stream_format or "")))
+        support.CONTROLS.set("Direct Mode Switch", "on")
+        self.assertTrue(wait_until(lambda: self.view.driver_state.get("Direct Mode Switch") == "on"))
+        self.assertFalse(self.view._dsp_active())
+
     def test_onesided_uses_direct_rules(self):
         """SBX and the speaker setup don't apply to a stream still playing direct."""
         self.addCleanup(support.set_stream, "closed")
@@ -77,6 +89,32 @@ class DirectStreamOnAnAE7(MonitorTest):
         for fmt, dsp in ((S44, True), (S88, True), (S48, True), (S192, False)):
             self.view.stream_format = fmt
             self.assertEqual(self.view._dsp_active(), dsp, fmt)
+
+    def switch_on_under(self, channels):
+        """A stream plays with Direct Mode off; Direct Mode is switched on."""
+        self.addCleanup(support.set_stream, "closed")
+        support.CONTROLS.set("Direct Mode Switch", "off")
+        self.assertTrue(wait_until(lambda: self.view.driver_state.get("Direct Mode Switch") == "off"))
+        self.pw.add_stream("mpv", "film.mkv", -12)
+        support.set_stream(HW.replace("channels: 2", f"channels: {channels}").format(rate=48000))
+        self.assertTrue(wait_until(lambda: f"{channels} ch" in (self.view.stream_format or "")))
+        self.assertTrue(self.view._dsp_active())
+        support.CONTROLS.set("Direct Mode Switch", "on")
+        self.assertTrue(wait_until(lambda: self.view.driver_state.get("Direct Mode Switch") == "on"))
+
+    def test_multichannel_stream_stays_in_the_dsp(self):
+        """Direct Mode switched on under a 6-channel stream: the AE-7 keeps it
+        in the DSP until it stops (driver 0.14.1)."""
+        self.switch_on_under(6)
+        self.assertTrue(self.view._dsp_active())
+        self.assertIn("AE-7: the 6-channel stream stays in the DSP until it stops", self.log_text())
+        support.set_stream(HW.format(rate=48000))        # the next stream opens direct
+        self.assertTrue(wait_until(lambda: "2 ch" in self.view.stream_format))
+        self.assertFalse(self.view._dsp_active())
+
+    def test_stereo_stream_goes_direct(self):
+        self.switch_on_under(2)
+        self.assertFalse(self.view._dsp_active())
 
 
 class SilentWiringGrace(unittest.TestCase):

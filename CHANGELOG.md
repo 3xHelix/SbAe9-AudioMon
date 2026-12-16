@@ -16,6 +16,9 @@ Blaster AE-9. A debugging companion to
   (on the AE-9 anything but 48 or 96 kHz), stays direct until it closes
   (driver 0.14.1). ONE-SIDED now judges it by the direct rules, without SBX
   or the speaker setup, and the output line doesn't claim the headphone mix.
+- On an AE-7, a multichannel stream playing when Direct Mode is switched on
+  stays in the DSP until it stops (driver 0.14.1), and AudioMon now counts
+  it as in the DSP until then (logged).
 - When a meter's source moves to another node while the old one stays (such
   as an old hand-installed What U Hear node next to the driver's), the links
   AudioMon made from the old node are removed. Before, the meter added both
