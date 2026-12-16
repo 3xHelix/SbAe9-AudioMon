@@ -205,6 +205,14 @@ def pcm_open_at(pcm="pcm0p", card_id=None):
     return parse_hw_params(_read(boards.proc_path(card_id or boards.card_id(), pcm, "sub0", "hw_params")))
 
 
+def card_present(card_id=None):
+    """Is the card there (/proc/asound/<id>, which goes with the driver)?
+    Opens nothing on the card, so it never holds up an unload: poll it
+    after a CardLost, then make a new Mixer. `card_id`: the detected card
+    by default."""
+    return os.path.isdir(boards.proc_path(card_id or boards.card_id()))
+
+
 # --- ae9-reload's notice (driver 0.12.13+) ---------------------------------------
 # While ae9-reload reloads the driver it writes its own PID ($$, as the desktop
 # user) to /run/user/<uid>/ae9-reload, so every app holding the card lets go of

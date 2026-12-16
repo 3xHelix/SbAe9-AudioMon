@@ -41,6 +41,10 @@ Blaster AE-9. A debugging companion to
   files or one with stray `.pyc` files; the test mixer follows driver
   0.14.0's EQ rule (the EQ works with SBX off unless Scout Mode is on);
   AE-7 notes for driver 0.14.1.
+- SbAe9-Kit 0.5.1: the kit's mixer lets go of a card that's gone and never
+  reopens it; `ae9.card_present()` checks for a card without opening it;
+  controls that share a name are all kept. AudioMon never uses the mixer
+  (it's listen-only), so nothing it does changes.
 
 ### Tests
 

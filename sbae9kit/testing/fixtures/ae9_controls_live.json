@@ -58,7 +58,9 @@
   "items": [],
   "writable": false,
   "inactive": false,
-  "value": 0
+  "value": 0,
+  "iface": 3,
+  "device": 4
  },
  {
   "name": "IEC958 Playback Default",
@@ -993,5 +995,18 @@
   "writable": false,
   "inactive": false,
   "value": 0
+ },
+ {
+  "name": "Playback Channel Map",
+  "type": 2,
+  "count": 6,
+  "min": 0,
+  "max": 36,
+  "items": [],
+  "writable": false,
+  "inactive": false,
+  "value": 3,
+  "iface": 3,
+  "device": 0
  }
 ]
