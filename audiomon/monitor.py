@@ -302,6 +302,8 @@ class AE9View(QWidget):
         self.seen_version = -1
         self.last_reconcile = 0.0
         self.pending = {}           # (out_port, in_port) or ("rm", link_id) -> time queued
+        self.made = {}              # meter node name -> (out_port, in_port) pairs we asked for
+        self.stream_serial = {}     # stream node id -> its object.serial (ids get reused)
         self.present = {}           # tap key -> node id
         self.wired = {}             # tap key -> bool
         self.sink_state = None
@@ -675,6 +677,7 @@ class AE9View(QWidget):
     def _pipewire_reset(self, now):
         self.silence.end(now, "PipeWire restarted")
         self.pending.clear()            # old link requests died with PipeWire
+        self.made.clear()               # and so did every link we made
         self.reported_failures.clear()
         self.wuh_ready_since = None
 
@@ -689,6 +692,7 @@ class AE9View(QWidget):
     def reconcile(self, snap, now):
         found = find_ae9(snap, self.match_card)
         sink = found["monitor"]
+        self.pending = {k: t for k, t in self.pending.items() if now - t < 10.0}
 
         # Card nodes coming and going
         for key, title, _, _ in self.taps:
@@ -767,8 +771,11 @@ class AE9View(QWidget):
                 if n and n.media_class.startswith("Stream/Output/Audio") and not is_ours(n):
                     current[n.id] = n
         for sid in list(self.streams):
-            if sid not in current:
+            # PipeWire reuses a freed node id: a new serial on the same id is a new stream
+            if sid not in current or self.stream_serial.get(sid) != current[sid].props.get("object.serial"):
                 panel, started, title = self.streams.pop(sid)
+                self.stream_serial.pop(sid, None)
+                self.made.pop(panel.node_name, None)
                 panel.stop()
                 panel.setParent(None)
                 panel.deleteLater()
@@ -779,11 +786,14 @@ class AE9View(QWidget):
                 app = n.props.get("application.name") or n.desc or n.name
                 media = n.props.get("media.name") or n.name
                 title = f"{app} — {media}" if media and media != app else app
-                panel = MeterPanel(app, f"sbae9-audiomon.stream.{sid}", choose_channels(max(len(src), 1)),
+                serial = n.props.get("object.serial")
+                meter = f"sbae9-audiomon.stream.{sid}" + (f".{serial}" if serial is not None else "")
+                panel = MeterPanel(app, meter, choose_channels(max(len(src), 1)),
                                    subtitle=media, passive=self.let_idle,
                                    tooltip=f"{title}\nsource node: {n.name} (id {sid})\n"
-                                           f"meter node: sbae9-audiomon.stream.{sid}")
+                                           f"meter node: {meter}")
                 self.streams[sid] = (panel, now, title)
+                self.stream_serial[sid] = serial
                 self.streams_box.insertWidget(self.streams_box.count() - 1, panel)
                 self.log(f"App stream started: {title} (node {sid}, {len(src)} ch)")
             self.streams[sid][0].set_format(format_text(n))
@@ -810,8 +820,10 @@ class AE9View(QWidget):
     def _wire(self, snap, panel, src_ports, override, now):
         """Link src_ports into the panel's meter node. override=[] unwires.
 
-        Only links from src_ports into our own meter are ever created or
-        removed; anything else (e.g. links made by hand in Helvum) is left alone.
+        Only links into our own meter are ever created or removed: from
+        src_ports, or ones AudioMon itself made from an earlier source (a tap
+        that moved to another node leaves its old links behind). Anything
+        else (e.g. links made by hand in Helvum) is left alone.
         Returns True when every wanted link exists.
         """
         meter = snap.by_name(panel.node_name)
@@ -832,16 +844,21 @@ class AE9View(QWidget):
                         wanted.add((sp.id, t.id))
         src_ids = {p.id for p in src_ports}
         in_ids = {p.id for p in meter_in.values()}
+        made = self.made.setdefault(panel.node_name, set())
         existing = {(l.out_port, l.in_port): l.id for l in snap.links.values()
-                    if l.in_port in in_ids and l.out_port in src_ids}
+                    if l.in_port in in_ids and (l.out_port in src_ids or (l.out_port, l.in_port) in made)}
         for pair in wanted - existing.keys():
             if now - self.pending.get(pair, -10) > 3.0:
                 self.pending[pair] = now
+                made.add(pair)
                 self.linker.link(*pair)
         for pair, lid in existing.items():
             if pair not in wanted and now - self.pending.get(("rm", lid), -10) > 3.0:
                 self.pending[("rm", lid)] = now
                 self.linker.unlink(lid)
+        # forget a link we made once it's gone and no longer wanted (or never came)
+        made -= {p for p in made if p not in wanted and p not in existing
+                 and now - self.pending.get(p, -10) > 3.0}
         return bool(wanted) and wanted <= existing.keys()
 
     def stop(self):
