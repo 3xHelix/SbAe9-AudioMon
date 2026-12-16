@@ -434,12 +434,14 @@ class ControlWatcher:
         else:
             self._wait_for_reload()
         if not self._stopping:
-            core.redetect()         # the reloaded driver's card (its id can't change, its number can)
             if self._reload:
                 self._q.put((RELOAD, "reopened"))
             self._reload = False
             self.released = False
+            # Clear LET_GO before looking for the cards again: a changed card
+            # list rebuilds the view, and its new watcher must not start let go.
             LET_GO.clear()
+            core.redetect()         # the reloaded driver's card (its id can't change, its number can)
 
     def _wait_for_reload_notice(self):
         """Wait until the ae9-reload is over (its notice gone, or its PID dead),

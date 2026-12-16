@@ -326,7 +326,6 @@ class AE9View(QWidget):
         self.first_since = None
         self.stopped = False
         self.stream_format = None   # the open playback stream, from hw_params
-        self.dsp_kept = None        # that stream, kept in the DSP after Direct Mode went on (AE-7)
         self.settle = {}            # "both" / "onesided" -> (until, why)
         self.next_hw_check = 0.0
 
@@ -344,6 +343,8 @@ class AE9View(QWidget):
         self.card = core.card()
         self.taps = card_taps(self.card)
         self.dsp_rates = (self.card and self.card.model.features.get("dsp_rates")) or (48000, 96000)
+        # Direct Mode's most channels (the AE-7: stereo); None: any the stream has
+        self.direct_channels = self.card and self.card.model.features.get("direct_channels")
         # with two of our cards, meter only the detected one's nodes
         self.match_card = self.card if len(core.cards()) > 1 else None
         for key, title, node_name, _gated in self.taps:
@@ -537,24 +538,28 @@ class AE9View(QWidget):
             return driverstate.wire_bits(fmt or (node_format(node) or {}).get("format"))
         return driverstate.capture_bits()
 
+    def _too_wide_for_direct(self):
+        """The open stream has more channels than Direct Mode takes (the AE-7's
+        Direct Mode is stereo), so it runs in the DSP whatever Direct Mode says."""
+        ch = driverstate.channels(self.stream_format)
+        return bool(self.direct_channels and ch and ch > self.direct_channels)
+
     def _direct_mode_switched(self, value):
         """The AE-7 keeps a multichannel stream in the DSP when Direct Mode is
         switched on under it, until the stream stops (driver 0.14.1)."""
-        ch = driverstate.channels(self.stream_format) or 2
-        if value == "on" and self.card is not None and self.card.key == "ae7" and ch > 2:
-            self.dsp_kept = self.stream_format
+        if value == "on" and self._too_wide_for_direct():
+            ch = driverstate.channels(self.stream_format)
             self.log(f"{core.card_short()}: the {ch}-channel stream stays in the DSP until it stops")
-        else:
-            self.dsp_kept = None
 
     def _dsp_active(self):
         """The open stream runs through the DSP: Direct Mode is off and the DSP
         takes the stream's rate. A stream at a rate the DSP can't take (the
         AE-9's: anything but 48 or 96 kHz) stays direct until it closes, even
-        when Direct Mode is switched off under it; on the AE-7 a multichannel
-        stream stays in the DSP when Direct Mode is switched on under it
-        (driver 0.14.1)."""
-        if self.dsp_kept is not None and self.dsp_kept == self.stream_format:
+        when Direct Mode is switched off under it. On the AE-7 a multichannel
+        stream is always in the DSP (driver 0.14.1): Direct Mode is stereo, a
+        6-channel open fails while it's on, and switching it on under one keeps
+        the stream in the DSP until it stops."""
+        if self._too_wide_for_direct():
             return True
         if self.driver_state.get("Direct Mode Switch") != "off":
             return False
@@ -629,7 +634,6 @@ class AE9View(QWidget):
 
         if self.sink_state != "running":
             self.stream_format = None
-            self.dsp_kept = None
         elif now >= self.next_hw_check:
             self.next_hw_check = now + HW_PARAMS_EVERY
             fmt = driverstate.read_hw_params()
@@ -641,7 +645,6 @@ class AE9View(QWidget):
                 else:
                     self.log(f"{core.card_short()} stream: {fmt}")
                 self.stream_format = fmt
-                self.dsp_kept = None            # a new stream opens on the current path
 
     def _health_changed(self, vals):
         """Log the Driver Health counters (driver 0.12.11+) at the start, then

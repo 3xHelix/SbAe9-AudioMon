@@ -370,7 +370,9 @@ Virtualization on; driver 0.12.2+) it uses the looser SBX rules, since a 5.1
 source is folded into L/R there. A stream that was playing when Direct Mode
 was switched off stays direct until it closes if the DSP can't take its rate
 (driver 0.14.1; on the AE-9, anything but 48 or 96 kHz), so it's judged by
-the direct rules.
+the direct rules. On an AE-7 a multichannel stream is always in the DSP:
+Direct Mode is stereo there, so a 6-channel stream can't open while it's on,
+and one playing when it's switched on stays in the DSP until it stops.
 
 It isn't judged while Mic Monitor is on (What U Hear then carries the mic,
 which the output doesn't), on a multichannel stream (What U Hear carries only

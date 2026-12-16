@@ -140,6 +140,33 @@ class CardAnswering(unittest.TestCase):
         self.assertFalse(w.released)
 
 
+    def test_let_go_is_cleared_before_the_cards_are_looked_up_again(self):
+        """A card list that changed at the reload rebuilds the view right away:
+        the new view's watcher must not start let go, or it waits for an unload
+        that never comes (0.5.3 review)."""
+        seen = []
+
+        def redetect():
+            seen.append((dict(driverstate.LET_GO), w.released))
+            if len(seen) == 1:              # the card-change rebuild, at its worst moment
+                w2 = ControlWatcher()
+                self.addCleanup(w2.stop)
+                seen.append(("new watcher released", w2.released))
+
+        self.procs.append(FakeProc([], block=threading.Event()))
+        self.procs.append(FakeProc([], block=threading.Event()))
+        with mock.patch.object(driverstate.core, "redetect", redetect):
+            w = ControlWatcher()
+            self.addCleanup(w.stop)
+            self.assertTrue(wait_for(lambda: w.released))
+            os.rmdir(self.paths[1])                 # the driver reloads
+            time.sleep(0.8)
+            os.mkdir(self.paths[1])
+            self.assertTrue(wait_for(lambda: len(seen) >= 2))
+        self.assertEqual(seen[0], ({}, False))
+        self.assertEqual(seen[1], ("new watcher released", False))
+
+
 class Notice(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()

@@ -116,6 +116,27 @@ class DirectStreamOnAnAE7(MonitorTest):
         self.switch_on_under(2)
         self.assertFalse(self.view._dsp_active())
 
+    def test_multichannel_stream_stays_in_the_dsp_across_a_rebuild(self):
+        """A settings change rebuilds the view while the stream plays: the new
+        view never saw Direct Mode switch, and still counts it as in the DSP
+        (0.5.3 review)."""
+        self.switch_on_under(6)
+        old = self.view
+        self.win.monitor.rebuild()
+        self.assertIsNot(self.view, old)
+        self.assertTrue(wait_until(lambda: "6 ch" in (self.view.stream_format or "")))
+        self.assertEqual(self.view.driver_state.get("Direct Mode Switch"), "on")
+        self.assertTrue(self.view._dsp_active())
+
+    def test_multichannel_stream_restarted_quickly_stays_in_the_dsp(self):
+        """A player reopens the same 6-channel format between files: it can
+        only have opened in the DSP, so it still counts as in it."""
+        self.switch_on_under(6)
+        support.set_stream("closed")
+        support.set_stream(HW.replace("channels: 2", "channels: 6").format(rate=48000))
+        self.assertTrue(wait_until(lambda: "6 ch" in (self.view.stream_format or "")))
+        self.assertTrue(self.view._dsp_active())
+
 
 class SilentWiringGrace(unittest.TestCase):
     def test_no_silent_until_what_u_hear_has_had_its_grace(self):

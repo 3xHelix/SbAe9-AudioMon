@@ -16,9 +16,11 @@ Blaster AE-9. A debugging companion to
   (on the AE-9 anything but 48 or 96 kHz), stays direct until it closes
   (driver 0.14.1). ONE-SIDED now judges it by the direct rules, without SBX
   or the speaker setup, and the output line doesn't claim the headphone mix.
-- On an AE-7, a multichannel stream playing when Direct Mode is switched on
-  stays in the DSP until it stops (driver 0.14.1), and AudioMon now counts
-  it as in the DSP until then (logged).
+- On an AE-7, a multichannel stream counts as in the DSP whatever Direct
+  Mode says (driver 0.14.1): Direct Mode is stereo there, so a 6-channel
+  stream can't open while it's on, and one playing when it's switched on
+  stays in the DSP until it stops (logged). This holds across a meter
+  rebuild and when a player reopens the stream between files.
 - When a meter's source moves to another node while the old one stays (such
   as an old hand-installed What U Hear node next to the driver's), the links
   AudioMon made from the old node are removed. Before, the meter added both
@@ -33,6 +35,10 @@ Blaster AE-9. A debugging companion to
   play: SILENT now compares only the output channels What U Hear carries
   (the front pair with the stereo What U Hear, all six with the 5.1 duplex
   profile's).
+- After a driver reload, the meters rebuilt for a card that changed no longer
+  start out "let go" of it (showing "stopped answering" and never opening
+  the card again until the next reload): the card is marked as held again
+  before the cards are looked up.
 - When the cards change while AudioMon runs (another card after a driver
   reload, a card found after none, or ALSA card numbers that moved), the
   meters are rebuilt for them and the window names the new card. Before,
