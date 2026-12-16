@@ -5,7 +5,9 @@ Blaster AE-9. A debugging companion to
 [SbAe9-Drv](https://github.com/3xHelix/SbAe9-Drv) and
 [SbAe9-SBC](https://github.com/3xHelix/SbAe9-SBC).
 
-## 0.5.3 (unreleased)
+## 0.5.3 (2026-12-16)
+
+For [driver 0.14.1](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.14.1); fixes from two reviews of the code, and AE-7 rules from the driver.
 
 ### Fixed
 
