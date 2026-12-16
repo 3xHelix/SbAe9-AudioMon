@@ -4,17 +4,18 @@
 No card, no PipeWire, no real settings: tests run against a fake PipeWire
 graph and ALSA mixer built from snapshots of the real card (tools/snapshot_card.py):
 
-    The defaults (as before 0.4.0):
-    fixtures/pw_ae9_stereo.json     driver 0.6.8 (FIXTURE): sink + mic only; the
-                                    extras come from the old drop-in names
-    fixtures/ae9_controls.json      driver 0.6.8's 36 controls (CONTROLS)
-    The whole card today, opt-in (DRIVER_VERSION, below):
+    The defaults from kit 0.6.0: the whole card today (DRIVER_VERSION, below):
     fixtures/pw_ae9_live.json       LIVE_FIXTURE: the card profile's device and its
                                     six nodes (Analog Out, Optical Out, Head Unit
                                     Mic / Aux, Rear RCA In, What U Hear, Optical In)
-    fixtures/ae9_controls_live.json LIVE_CONTROLS, FakeMixer(live=True): all 75
-                                    mixer controls, in the mode the card was in
-                                    (DSP mode, SBX on: set the one a test needs)
+    fixtures/ae9_controls_live.json LIVE_CONTROLS, FakeMixer(): all 76 mixer
+                                    controls, in the mode the card was in (DSP
+                                    mode, SBX on: set the one a test needs)
+    Driver 0.6.8, the defaults before kit 0.6.0, on request:
+    fixtures/pw_ae9_stereo.json     FakePipeWire(fixture=FIXTURE): sink + mic
+                                    only; the extras come from the old drop-in names
+    fixtures/ae9_controls.json      FakeMixer(live=False): driver 0.6.8's 36
+                                    controls (CONTROLS)
     fixtures/ae9_card.json          card_info(): version, module options, PCMs
 
     pipewire   FakePipeWire (graph, ports, links, running / idle / suspended,

@@ -3,10 +3,10 @@
 
 Stands in for sbae9kit.mixer.Mixer. It starts from a snapshot of the real
 card's controls (names, types, ranges, enum items, values and inactive
-flags): by default driver 0.6.8's 36 (CONTROLS); with FakeMixer(live=True),
-the whole card as the driver has it today (LIVE_CONTROLS, 75 controls on
-testing.DRIVER_VERSION, with the driver's Direct Mode / SBX rule). It
-behaves like the real thing
+flags): by default the whole card as the driver has it today
+(LIVE_CONTROLS, 76 controls on testing.DRIVER_VERSION, with the driver's
+Direct Mode / SBX rule); with FakeMixer(live=False), driver 0.6.8's 36
+(CONTROLS), the default before kit 0.6.0. It behaves like the real thing
 as far as an app can see: writes are logged and come back as change events
 through a pipe, changes made "elsewhere" (the head-unit knob, alsamixer, the
 driver) arrive the same way, and inactive controls still read and write.
@@ -22,9 +22,9 @@ from .. import mixer as alsa
 from . import fixture_path
 
 
-CONTROLS = "ae9_controls.json"                # driver 0.6.8: the default, as before 0.4.0
+CONTROLS = "ae9_controls.json"                # driver 0.6.8: FakeMixer(live=False)
 LIVE_CONTROLS = "ae9_controls_live.json"      # the whole card today (testing.DRIVER_VERSION):
-                                              # FakeMixer(live=True)
+                                              # FakeMixer(), the default from kit 0.6.0
 
 
 def load_controls(name=CONTROLS):
@@ -67,9 +67,10 @@ class FakeMixer:
     .writes; FakeMixer.last is the newest one (apps make their own)."""
     last = None
 
-    def __init__(self, idx=0, spec=None, driver_rules=None, live=False, eq_alone=True):
-        """`live`: the whole card as the driver has it today (LIVE_CONTROLS)
-        instead of the 0.6.8 snapshot (CONTROLS), the default. `driver_rules`:
+    def __init__(self, idx=0, spec=None, driver_rules=None, live=True, eq_alone=True):
+        """`live`: the whole card as the driver has it today (LIVE_CONTROLS),
+        the default from kit 0.6.0; False for the 0.6.8 snapshot (CONTROLS).
+        `driver_rules`:
         follow the driver's Direct Mode / SBX rule for inactive flags (above);
         on by default with `live` (driver 0.12.13 on has the rule), off
         otherwise (driver 0.6.8 never greyed anything out). `eq_alone`: the

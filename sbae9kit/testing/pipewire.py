@@ -4,12 +4,13 @@
 The model, as close to the real thing as the apps can see:
 
 - Nodes, ports and links in pw-dump's own format, from a snapshot of the
-  real card. By default (FIXTURE) driver 0.6.8's two nodes, plus the extra
-  inputs as the drop-in configs named them (WHAT_U_HEAR, OPTICAL, REAR_RCA).
-  `fixture=LIVE_FIXTURE` gives the whole card as the driver has it today
-  (testing.DRIVER_VERSION): its card profile's device and six nodes,
-  Analog Out, Optical Out, Head Unit Mic / Aux, Rear RCA In, What U Hear,
-  Optical In (LIVE_WHAT_U_HEAR, LIVE_OPTICAL, LIVE_REAR_RCA). Ports are generated per node, named as the
+  real card. By default (LIVE_FIXTURE, from kit 0.6.0) the whole card as
+  the driver has it today (testing.DRIVER_VERSION): its card profile's
+  device and six nodes, Analog Out, Optical Out, Head Unit Mic / Aux, Rear
+  RCA In, What U Hear, Optical In (LIVE_WHAT_U_HEAR, LIVE_OPTICAL,
+  LIVE_REAR_RCA). `fixture=FIXTURE` gives driver 0.6.8's two nodes, plus
+  the extra inputs as the drop-in configs named them (WHAT_U_HEAR,
+  OPTICAL, REAR_RCA), the default before kit 0.6.0. Ports are generated per node, named as the
   real ones: the sink gets playback_* in and monitor_* out,
   sources get capture_* out, app streams output_* out, meters input_* in.
 - The AE-9 sink runs while an app stream plays to it, or while a capture
@@ -46,7 +47,7 @@ from .. import ae9
 from . import fixture_path, scaled
 
 FIXTURE = "pw_ae9_stereo.json"        # driver 0.6.8: sink + mic; extras from drop-in configs
-LIVE_FIXTURE = "pw_ae9_live.json"     # the whole card today: its card profile's six nodes
+LIVE_FIXTURE = "pw_ae9_live.json"     # the whole card today: its card profile's six nodes (the default)
 
 # Both: the analog sink and mic, and the optical output (driver 0.12.0)
 SINK = "alsa_output.pci-0000_06_00.0.analog-stereo"           # hw:AE9,0
@@ -72,7 +73,7 @@ class FakePipeWire:
     """The PipeWire graph with the AE-9 in it, plus what it would sound like."""
 
     def __init__(self, card=True, what_u_hear=True, optical=True, rear_rca=None,
-                 optical_out=None, fixture=FIXTURE):
+                 optical_out=None, fixture=LIVE_FIXTURE):
         """what_u_hear, optical, rear_rca and optical_out=False leave a node
         out. rear_rca and optical_out default to off with FIXTURE (as before
         0.4.0: drivers before 0.10.1 / 0.12.0) and on with LIVE_FIXTURE, where

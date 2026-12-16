@@ -96,7 +96,9 @@
    0,
    0,
    0
-  ]
+  ],
+  "iface": 3,
+  "device": 4
  },
  {
   "name": "IEC958 Playback Con Mask",
@@ -132,7 +134,9 @@
    0,
    0,
    0
-  ]
+  ],
+  "iface": 3,
+  "device": 4
  },
  {
   "name": "Line Out Virtualization Switch",
@@ -994,7 +998,8 @@
   ],
   "writable": false,
   "inactive": false,
-  "value": 0
+  "value": 0,
+  "iface": 0
  },
  {
   "name": "Playback Channel Map",

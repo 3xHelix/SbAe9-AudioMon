@@ -49,6 +49,9 @@ Blaster AE-9. A debugging companion to
   reopens it; `ae9.card_present()` checks for a card without opening it;
   controls that share a name are all kept. AudioMon never uses the mixer
   (it's listen-only), so nothing it does changes.
+- SbAe9-Kit 0.6.0: the kit's test fakes model the live card by default
+  (its controls and PipeWire nodes). Only the tests use them; nothing
+  AudioMon does changes.
 
 ### Tests
 
