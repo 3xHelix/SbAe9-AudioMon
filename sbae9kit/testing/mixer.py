@@ -137,23 +137,44 @@ class FakeMixer:
             raise alsa.AlsaError(errno.ENODEV, f"write {c.name}")
 
     def get(self, key):
+        """As the real get(): channel 0 of a control with several (an int,
+        bool or enum index); get_all() has every channel."""
         self._live()
         c = self._control(key)
         if c.type == alsa.TYPE_IEC958:
             # what the real get() reads: the integer view of the value, i.e.
             # the status bytes as a little-endian long (AES0 for the usual 4 / 6)
             return int.from_bytes(bytes(self._value(c))[:8], "little", signed=True)
-        return self._value(c)
+        value = self._value(c)
+        if isinstance(value, (list, tuple)):
+            value = value[0] if value else 0
+            return bool(value) if c.type == alsa.TYPE_BOOLEAN else value
+        return value
+
+    def get_all(self, key):
+        """Test helper: every channel's value, as a list (one item for a
+        single-channel control). The real Mixer has no such call."""
+        self._live()
+        c = self._control(key)
+        value = self._value(c)
+        return list(value) if isinstance(value, (list, tuple)) else [value]
 
     def set(self, key, value):
         c = self._control(key)
         self._writable(c)
         name = c.name
+        if c.type not in (alsa.TYPE_BOOLEAN, alsa.TYPE_INTEGER, alsa.TYPE_ENUMERATED):
+            raise TypeError(f"{name}: set() writes booleans, integers and enums"
+                            + (", use set_iec958()" if c.type == alsa.TYPE_IEC958 else ""))
         if c.type == alsa.TYPE_ENUMERATED and isinstance(value, str):
             value = c.items.index(value)
         if c.type == alsa.TYPE_BOOLEAN:
             value = bool(value)
         self.writes.append((name, value))
+        if c.type == alsa.TYPE_INTEGER:
+            value = max(c.min, min(c.max, int(round(value))))   # as the real set() clamps
+        if isinstance(self._value(c), (list, tuple)):
+            value = [value] * len(self._value(c))               # every channel, as the real one
         if self.controls[name] is not c:   # a same-name extra: no driver rules apply
             self.extra_values[c.numid] = value
             self._event(c.numid, alsa.EVENT_MASK_VALUE)

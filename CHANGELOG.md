@@ -65,6 +65,8 @@ Blaster AE-9. A debugging companion to
 - SbAe9-Kit 0.7.1: `ae9.is_our_card()` can pick out a ca0132 card's own
   PipeWire nodes, when asked for that card; for our cards it's unchanged.
   A note on the AE-7's Direct Mode channels (driver 0.14.1).
+- SbAe9-Kit 0.7.2: the test mixer reads and writes every channel like the
+  real one. AudioMon never uses the mixer, so nothing it does changes.
 
 ### Tests
 
