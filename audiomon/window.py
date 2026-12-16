@@ -60,6 +60,7 @@ class MonitorPage(Page):
             self.view.deleteLater()
             self.view = None
             self.win.reset_dropouts()
+        self.win.show_card_name()
         on = self.win.cfg["mode"] == "ae9"
         self.off_banner.setVisible(not on)
         if on:
@@ -280,7 +281,8 @@ class AppTitleBar(frame.TitleBar):
         names = QVBoxLayout()
         names.setSpacing(0)
         names.addWidget(label("SbAe9-AudioMon", "appTitle"))
-        names.addWidget(label(core.card_short(), "deviceName"))
+        self.device_lbl = label(core.card_short(), "deviceName")
+        names.addWidget(self.device_lbl)
         h.addLayout(names)
         h.addStretch(1)
         self.buttons = []
@@ -376,7 +378,8 @@ class MainWindow(QWidget):
         bl.setSpacing(16)
         self.dot = StatusDot()
         bl.addWidget(self.dot)
-        bl.addWidget(label(core.card_short(), "logo"))
+        self.logo_lbl = label(core.card_short(), "logo")
+        bl.addWidget(self.logo_lbl)
         sep = QFrame()
         sep.setFixedSize(2, 26)
         sep.setStyleSheet(f"background:{T.TEXT};")
@@ -499,6 +502,13 @@ class MainWindow(QWidget):
         self._sink_state = None
         self.monitor.rebuild()
         self._refresh_status()
+
+    def show_card_name(self):
+        """The detected card's name in the title, header and status bar."""
+        short = core.card_short()
+        self.setWindowTitle(f"SbAe9-AudioMon — {short}")
+        self.title_bar.device_lbl.setText(short)
+        self.logo_lbl.setText(short)
 
     def reset_dropouts(self):
         """A new view's detectors start clear: so do the badges and counts."""

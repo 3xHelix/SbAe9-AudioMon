@@ -29,6 +29,11 @@ Blaster AE-9. A debugging companion to
   play: SILENT now compares only the output channels What U Hear carries
   (the front pair with the stereo What U Hear, all six with the 5.1 duplex
   profile's).
+- When the cards change while AudioMon runs (another card after a driver
+  reload, a card found after none, or ALSA card numbers that moved), the
+  meters are rebuilt for them and the window names the new card. Before,
+  the view kept the card it started with, and with two cards a stale card
+  number could match the other card's nodes.
 
 ### Changed
 

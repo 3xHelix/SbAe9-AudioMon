@@ -135,6 +135,12 @@ def redetect():
     return found[0] if found else None
 
 
+def card_signature():
+    """What the view was built for: each detected card's model, id and ALSA
+    number. A change (another card, or the cards renumbered) needs a rebuild."""
+    return tuple((c.key, c.id, c.index) for c in cards())
+
+
 def card_id():
     """The detected card's ALSA id: "AE9" when none is found, as before."""
     c = card()

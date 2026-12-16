@@ -163,5 +163,47 @@ class TwoCards(MonitorTest):
         self.assertNotIn("0000_07_00", self.log_text())          # never the AE-7's nodes
 
 
+class CardsChangeWhileRunning(MonitorTest):
+    """The control watcher looks for the cards again (core.redetect, after a
+    driver reload or when none was found): the view follows what it finds."""
+
+    def tearDown(self):
+        super().tearDown()
+        support.sound_tree(testing.AE9_CARD)
+
+    def test_another_card_rebuilds_the_view(self):
+        old = self.view
+        self.assertEqual(old.card.id, "AE9")
+        support.sound_tree(testing.AE7_CARD)            # the AE-9 swapped for an AE-7
+        self.assertTrue(wait_until(lambda: self.view is not old and self.view.card is not None
+                                   and self.view.card.id == "AE7"))
+        self.assertTrue(old.stopped)
+        self.assertEqual(list(self.view.fixed), ["monitor", "optical_out", "wuh", "mic"])
+        self.assertEqual(self.win.windowTitle(), "SbAe9-AudioMon — AE-7")
+        self.assertEqual(self.win.title_bar.device_lbl.text(), "AE-7")
+        self.assertEqual(self.win.logo_lbl.text(), "AE-7")
+        self.assertIn("Cards changed (now: AE-7 (card 0)); rebuilding meters", self.log_text())
+
+    def test_renumbered_cards_refresh_the_card_filter(self):
+        """Two cards, renumbered: the view must not keep the old card's number."""
+        support.sound_tree(testing.AE9_CARD, testing.AE7_CARD)
+        self.assertTrue(wait_until(lambda: self.view.match_card is not None))
+        old = self.view
+        self.assertEqual(old.match_card.index, 0)
+        support.sound_tree(None, testing.AE9_CARD, testing.AE7_CARD)    # same order, new numbers
+        self.assertTrue(wait_until(lambda: self.view is not old))
+        self.assertEqual(self.view.card.id, "AE9")
+        self.assertEqual(self.view.match_card.index, 1)
+        self.assertEqual(self.view.match_card, core.card())
+
+    def test_same_cards_keep_the_view(self):
+        """A look that finds the same cards (the usual reload) changes nothing."""
+        old = self.view
+        core.redetect()
+        process(600)
+        self.assertIs(self.view, old)
+        self.assertNotIn("Cards changed", self.log_text())
+
+
 if __name__ == "__main__":
     unittest.main()

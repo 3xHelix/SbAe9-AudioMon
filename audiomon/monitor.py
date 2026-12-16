@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """The AE-9 monitor (auto-wiring, SILENT detection) and the manual meters."""
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
 import os
@@ -340,6 +340,7 @@ class AE9View(QWidget):
         row.setSpacing(14)
         self.fixed = {}
         self.card = core.card()
+        self.card_sig = core.card_signature()
         self.taps = card_taps(self.card)
         self.dsp_rates = (self.card and self.card.model.features.get("dsp_rates")) or (48000, 96000)
         # with two of our cards, meter only the detected one's nodes
@@ -412,6 +413,9 @@ class AE9View(QWidget):
 
     def tick(self, now, dt):
         if self.stopped:
+            return
+        if core.card_signature() != self.card_sig:
+            self._cards_changed()
             return
         for p in self.fixed.values():
             p.tick(now, dt)
@@ -504,6 +508,16 @@ class AE9View(QWidget):
                                 and ds.get("Speaker Config") in ("2.1", "4.1", "5.1"))
         self.onesided.update(now, self.fixed["monitor"].capture, self.fixed["wuh"].capture,
                              not held, held, **setup)
+
+    def _cards_changed(self):
+        """The control watcher looked for the cards again (a driver reload, or
+        a card found after none) and they differ from what this view was built
+        for: another model, or ALSA numbers that moved. Rebuild the meters for
+        them, so a stale card number can't match another card's nodes."""
+        self.stopped = True     # no more ticks; the page rebuilds us next
+        found = ", ".join(f"{c.short} (card {c.index})" for c in core.cards()) or "none"
+        self.log(f"Cards changed (now: {found}); rebuilding meters")
+        QTimer.singleShot(0, self.win.monitor.rebuild)
 
     def _card_bits(self, key, node):
         """The bits the card itself uses on a fixed tap, or None to go by the
