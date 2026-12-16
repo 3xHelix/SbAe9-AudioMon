@@ -62,6 +62,9 @@ Blaster AE-9. A debugging companion to
   kernel's own ca0132 driver runs (Sound Blaster Z, ZxR, Recon3D, AE-5,
   AE-7); the test mixer fails once closed. AudioMon doesn't ask for those
   cards and never uses the mixer, so nothing it does changes.
+- SbAe9-Kit 0.7.1: `ae9.is_our_card()` can pick out a ca0132 card's own
+  PipeWire nodes, when asked for that card; for our cards it's unchanged.
+  A note on the AE-7's Direct Mode channels (driver 0.14.1).
 
 ### Tests
 

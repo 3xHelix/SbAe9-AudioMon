@@ -66,12 +66,64 @@ def _true(v):
     return v is True or str(v).lower() in ("true", "1")
 
 
+# The PCM devices a ca0132 codec has (HD-audio numbering: 0 analog, 1 digital,
+# 2 What U Hear, 4 the ZxR DBPro's analog in). An HDMI codec on the same card
+# (an Intel PCH with a Recon3Di) has 3, 7, 8, 9 and up: never the card's.
+CA0132_PCMS = (0, 1, 2, 4)
+
+
+def _int(v):
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def _pcm_device(props):
+    """A node's PCM device number, or None (a device object, or not said)."""
+    for k in ("alsa.device", "api.alsa.pcm.device"):
+        if _int(props.get(k)) is not None:
+            return _int(props.get(k))
+    m = re.match(r"^[a-z0-9_]+:[^,]*,(\d+)", str(props.get("api.alsa.path", "")), re.I)
+    return int(m.group(1)) if m else None
+
+
+def _is_ca0132_node(props, card):
+    """A node (or device) of `card`, a card on the kernel's ca0132 driver:
+    on snd_hda_intel (or not said), of that card (alsa.id, or its number),
+    and one of the codec's own PCMs, never an HDMI one on the same card."""
+    drv = str(props.get("alsa.driver_name", "")).replace("-", "_")
+    if drv and drv != boards.HDA_INTEL:
+        return False
+    path = str(props.get("api.alsa.path", ""))
+    alsa_id = str(props.get("alsa.id", ""))
+    if alsa_id:
+        mine = alsa_id.upper() == card.id.upper()
+    elif path.upper().startswith(f"HW:{card.id.upper()}"):
+        mine = path.upper()[3 + len(card.id):][:1] in ("", ",")
+    else:
+        nums = {str(props.get(k)) for k in ("alsa.card", "api.alsa.card", "api.alsa.pcm.card")
+                if props.get(k) is not None}
+        m = re.match(r"^[a-z0-9_]+:(\d+)\b", path, re.I)
+        if m:
+            nums.add(m.group(1))
+        mine = bool(drv) and str(card.index) in nums and len(nums) == 1
+    if not mine or path.lower().startswith("hdmi:"):
+        return False
+    dev = _pcm_device(props)
+    return dev is None or dev in CA0132_PCMS
+
+
 def is_our_card(props, card=None):
     """A PipeWire node (or device) of one of our cards (or of `card`, a Card),
     from its props. A node from another driver never counts, even one named
-    after the board (an AE-7 on the in-tree snd_hda_intel)."""
+    after the board (an AE-7 on the in-tree snd_hda_intel), unless `card` is
+    a card on that driver (card.driver == "ca0132", kit 0.7.1): then that
+    card's own nodes count, and no other card's or HDMI codec's."""
     if is_app_node(props) or _true(props.get("node.virtual")):
         return False   # virtual nodes (echo-cancel, filter-chain, loopback) only borrow the name
+    if card is not None and getattr(card, "driver", boards.AE) == boards.CA0132:
+        return _is_ca0132_node(props, card)
     drv = str(props.get("alsa.driver_name", "")).replace("-", "_")
     if drv and drv != DRIVER:
         return False

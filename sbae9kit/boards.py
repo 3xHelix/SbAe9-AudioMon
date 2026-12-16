@@ -151,7 +151,11 @@ MODELS = {
                                           # (the AE-9: 500): read the controls' ranges
         "dsp_rates": (44100, 48000, 88200, 96000),   # 48 kHz only at the driver's test levels
         "direct_rates": (44100, 48000, 88200, 96000, 192000, 384000),   # no 176.4
-        "direct_channels": 2,
+        "direct_channels": 2,             # driver 0.14.1: a 6-channel open is refused while
+                                          # Direct Mode is on, and a 6-channel stream it's
+                                          # switched on under stays in the DSP until it stops
+                                          # (from the driver code, via SBAE9): wider than
+                                          # this counts as in the DSP
         "mic_rates": (44100, 48000, 96000),   # checked; the driver also offers 16 and 88.2
                                               # kHz (test rates), 48 only with CrystalVoice on
         "whu_rates": (44100, 48000),     # 6 channels at 48 kHz from 0.14.1 (untested)

@@ -164,6 +164,66 @@ def controls(model, led_strip=True):
     return out
 
 
+# PipeWire: a ca0132 card's objects as pw-dump shows an HD-audio card on
+# snd_hda_intel with its card profile (ACP), for FakePipeWire.add_card_objects().
+# The shape follows a real snd_hda_intel card's nodes; a ca0132 owner's
+# pw-dump replaces it. The default profile's nodes: analog out and in (PCM 0).
+_CODEC_NAMES = {"sbz": "Sound Blaster Z", "zxr": "Sound Blaster ZxR", "r3d": "Recon3D",
+                "r3di": "Recon3Di", "ae5": "Sound BlasterX AE-5", "ae7": "Sound Blaster AE-7"}
+_SUBSYS = {"sbz": "11020023", "zxr": "11020033", "r3d": "11020013", "r3di": "1458a016",
+           "ae5": "11020051", "ae7": "11020081"}
+
+
+def _card_props(model, index, card_id, pci):
+    short = "HDA Intel PCH" if model == "r3di" else "HDA Creative"
+    long_ = f"{short} at 0xfe300000 irq 133"
+    return {"alsa.card": index, "alsa.card_name": short, "alsa.driver_name": "snd_hda_intel",
+            "alsa.id": card_id, "alsa.long_card_name": long_, "alsa.mixer_name": _CODEC_NAMES[model],
+            "alsa.components": f"HDA:11020011,{_SUBSYS[model]},00100918",
+            "api.alsa.card": index, "api.alsa.card.longname": long_,
+            "api.alsa.card.name": short, "device.bus": "pci",
+            "device.bus-path": f"pci-{pci.replace('_', ':', 2)}"}
+
+
+def pw_objects(model="sbz", index=2, card_id="Creative", pci="0000_07_00.0", digital=False):
+    """A ca0132 card's pw-dump objects: its device and default-profile nodes
+    (analog sink and source, PCM 0), plus the S/PDIF sink (PCM 1) if
+    `digital`. Node names: alsa_output.pci-<pci>.analog-stereo, ..."""
+    card = _card_props(model, index, card_id, pci)
+    dev = card | {"api.alsa.path": f"hw:{index}", "api.alsa.use-acp": True,
+                  "device.name": f"alsa_card.pci-{pci}", "media.class": "Audio/Device",
+                  "object.path": f"alsa:acp:{card_id}"}
+    out = [{"id": 0, "type": "PipeWire:Interface:Device", "info": {"props": dev}}]
+    nodes = [("alsa_output", "analog-stereo", "Audio/Sink", f"front:{index}", 0, "playback"),
+             ("alsa_input", "analog-stereo", "Audio/Source", f"front:{index}", 0, "capture")]
+    if digital:
+        nodes.append(("alsa_output", "iec958-stereo", "Audio/Sink", f"iec958:{index}", 1,
+                      "playback"))
+    for i, (kind, profile, media, path, pcm, stream) in enumerate(nodes):
+        props = card | {"alsa.device": pcm, "alsa.subdevice": 0, "alsa.class": "generic",
+                        "alsa.name": "CA0132 Digital" if pcm == 1 else "CA0132 Analog",
+                        "api.alsa.path": path, "api.alsa.pcm.card": index,
+                        "api.alsa.pcm.stream": stream, "media.class": media,
+                        "node.name": f"{kind}.pci-{pci}.{profile}",
+                        "object.path": f"alsa:acp:{card_id}:{i}:{stream}"}
+        out.append({"id": 0, "type": "PipeWire:Interface:Node", "info": {"props": props}})
+    return out
+
+
+def hdmi_objects(index=0, card_id="HDMI", device=3, pci="0000_0f_00.1"):
+    """An HDMI sink on snd_hda_intel (as a real one's props): another card,
+    or (card_id = a ca0132 card's id) an HDMI codec on that same card."""
+    long_ = "HDA ATI HDMI at 0xfcb20000 irq 229"
+    props = {"alsa.card": index, "alsa.card_name": "HDA ATI HDMI", "alsa.device": device,
+             "alsa.driver_name": "snd_hda_intel", "alsa.id": card_id,
+             "alsa.long_card_name": long_, "alsa.components": "HDA:1002aa01,00aa0100,00100800",
+             "api.alsa.card.longname": long_, "api.alsa.card.name": "HDA ATI HDMI",
+             "api.alsa.path": f"hdmi:{index},0", "api.alsa.pcm.card": index,
+             "api.alsa.pcm.stream": "playback", "media.class": "Audio/Sink",
+             "node.name": f"alsa_output.pci-{pci}.hdmi-stereo"}
+    return [{"id": 0, "type": "PipeWire:Interface:Node", "info": {"props": props}}]
+
+
 class FakeCa0132Mixer(FakeMixer):
     """A FakeMixer of a ca0132 card: controls(model), no driver rules (ca0132
     greys nothing out), and the driver's refusals (see above)."""

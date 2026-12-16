@@ -201,6 +201,30 @@ class FakePipeWire:
                                      "media.class": "Audio/Source", "api.alsa.path": f"hw:AE9,{dev}",
                                      "priority.session": 100}, "source")
 
+    def add_card_objects(self, objects):
+        """Add another card's pw-dump objects (devices and nodes, e.g.
+        testing.ca0132.pw_objects() or hdmi_objects()): sinks get playback
+        and monitor ports, sources capture ports. Not touched by
+        card_present(), which is the AE-9's. Returns {node.name: id}."""
+        out = {}
+        for o in objects:
+            if o.get("type") == "PipeWire:Interface:Device":
+                did = self._id()
+                self.objects[did] = json.loads(json.dumps(o)) | {"id": did}
+            elif o.get("type") == "PipeWire:Interface:Node":
+                props = dict(o["info"]["props"])
+                nid = self._node(props)
+                sink = props.get("media.class") == "Audio/Sink"
+                for ch in ("FL", "FR"):
+                    if sink:
+                        self._port(nid, "in", f"playback_{ch}", ch)
+                        self._port(nid, "out", f"monitor_{ch}", ch, monitor=True)
+                    else:
+                        self._port(nid, "out", f"capture_{ch}", ch)
+                out[props.get("node.name")] = nid
+        self._bump()
+        return out
+
     def add_stream(self, app, media, level_db=-14.0):
         """An app starts playing to the AE-9 (WirePlumber links it to the sink)."""
         sink = self.node(SINK)
