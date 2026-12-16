@@ -25,6 +25,10 @@ Blaster AE-9. A debugging companion to
 - A new app stream that PipeWire gives a just-freed node id is shown and
   logged as a new stream (by its `object.serial`), not as the old app's.
   Stale link requests are forgotten after 10 s.
+- No false SILENT on 5.1 when only the centre, LFE or surround channels
+  play: SILENT now compares only the output channels What U Hear carries
+  (the front pair with the stereo What U Hear, all six with the 5.1 duplex
+  profile's).
 
 ### Changed
 

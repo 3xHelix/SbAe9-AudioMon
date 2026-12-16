@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Meter drawing and the meter panel cards, plus small UI helpers."""
 
+import numpy as np
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (
@@ -224,6 +225,7 @@ class MeterPanel(QFrame):
         self.note = None            # status text override (set by the AE-9 view)
         self._format_text = ""
         self.tick_peak_db = None    # loudest sample this tick, None if no data
+        self.tick_peak = None       # this tick's per-channel peaks, None if no data
         self.last_sound = 0.0       # last time anything above digital silence arrived
         self._status_html = None
 
@@ -315,9 +317,19 @@ class MeterPanel(QFrame):
             self.start(ch)
             self.on_channels(ch)
 
+    def tick_peak_db_of(self, names):
+        """The loudest sample this tick on the channels named (all of them
+        when none match), None if no data."""
+        peak = self.tick_peak
+        if peak is None:
+            return None
+        idx = [i for i, n in enumerate(self.state.names[:len(peak)]) if n in names]
+        return float(amp_db(peak[idx]).max()) if idx else self.tick_peak_db
+
     def tick(self, now, dt):
         peak, sumsq, frames, last = self.capture.take()
         self.state.update(peak, sumsq, frames, last, now, dt)
+        self.tick_peak = np.asarray(peak) if frames else None
         self.tick_peak_db = float(amp_db(peak).max()) if frames else None
         if self.tick_peak_db is not None and self.tick_peak_db > FLOOR_DB:
             self.last_sound = now

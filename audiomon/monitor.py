@@ -440,7 +440,11 @@ class AE9View(QWidget):
         if pw_held or both_why:
             self.silence.end(now, "PipeWire restarted" if pw_held else both_why)
         else:
-            self.silence.update(now, self.fixed["monitor"].tick_peak_db, self.fixed["wuh"].tick_peak_db,
+            # the output on What U Hear's channels only: a stereo What U Hear carries
+            # the front pair, so centre- or surround-only 5.1 content isn't a dropout
+            wuh = self.fixed["wuh"]
+            mon_db = self.fixed["monitor"].tick_peak_db_of(set(wuh.state.names))
+            self.silence.update(now, mon_db, wuh.tick_peak_db,
                                 self.wuh_ready_since, self.sink_state or "absent")
 
         # GATED: like ONE-SIDED below, but not held after a driver change (the
