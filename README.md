@@ -367,7 +367,10 @@ allowed for: a Speaker Level difference between Front L and R, the delay a
 Speaker Distance difference asks for, and Bass Redirect taking the lows to
 the sub. In the DSP's headphone mode (Headphones, Direct Mode off, Headphone
 Virtualization on; driver 0.12.2+) it uses the looser SBX rules, since a 5.1
-source is folded into L/R there.
+source is folded into L/R there. A stream that was playing when Direct Mode
+was switched off stays direct until it closes if the DSP can't take its rate
+(driver 0.14.1; on the AE-9, anything but 48 or 96 kHz), so it's judged by
+the direct rules.
 
 It isn't judged while Mic Monitor is on (What U Hear then carries the mic,
 which the output doesn't), on a multichannel stream (What U Hear carries only
@@ -432,6 +435,11 @@ AudioMon then only watches `/sys/module/snd_hda_codec_creative_ae9` and
 away and come back. Older drivers don't have the control, so the card always
 counts as answering.
 
+If the cards it finds then differ from before (another card, or the ALSA
+card numbers moved), AudioMon rebuilds its meters for them, logs it, and the
+window names the card it now meters. The same cards coming back change
+nothing.
+
 ### During `ae9-reload`
 
 ([driver 0.12.13](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.12.13)+)
@@ -477,7 +485,9 @@ shows which, and the bridge.
 On an AE-7 the window, the meters, their hover text and the debug log say
 "AE-7", and you get three meters: Output, What U Hear and Mic / Aux. From
 driver 0.14.0 the AE-7 has an optical out too (44.1-96 kHz), and AudioMon
-adds its Optical Out meter. The AE-7 has no optical in, rear RCA in or head unit. The
+adds its Optical Out meter. On driver 0.14.0 that jack is silent while it
+idles; from 0.14.1 it follows the AE-7's Optical Out Mirror switch, as on
+the AE-9. The AE-7 has no optical in, rear RCA in or head unit. The
 driver's `docs/AE7.md` has the rest. Thanks to [s3boun3t](https://github.com/s3boun3t) for testing on an
 AE-7.
 
@@ -507,6 +517,7 @@ everything, use the latest
 | Late DAC I2C NACKs on the driver health line | [0.12.17](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.12.17) |
 | "Card Model" detection, the AE-7 (experimental) | [0.13.0](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.13.0) |
 | The AE-7's Optical Out meter | [0.14.0](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.14.0) |
+| The AE-7's Optical Out Mirror state; a stream Direct Mode is switched off under judged as direct | [0.14.1](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.14.1) |
 
 </details>
 
