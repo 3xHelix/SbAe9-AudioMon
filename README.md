@@ -341,7 +341,10 @@ per run.
 **SILENT.** Lights up (and counts a dropout) when the output monitor has
 signal (> -50 dBFS peak) but What U Hear stays below -60 dBFS for more than
 0.5 s. What U Hear is ignored for 1 s after it's (re)wired so it can start
-up. Thresholds are constants at the top of `audiomon/monitor.py`.
+up. On 5.1 with the stereo What U Hear, only the output's front pair counts,
+since What U Hear doesn't carry the centre, LFE or surrounds (the 5.1 duplex
+profile's six-channel What U Hear is compared on all six). Thresholds are
+constants at the top of `audiomon/monitor.py`.
 
 **ONE-SIDED.** Lights up when one What U Hear channel stops matching the
 output while the other still does, for more than 0.5 s. It's for the card
@@ -385,6 +388,13 @@ gated. The output monitor is measured the same way and must stay near 0.5, so
 music that itself repeats at 375 Hz isn't flagged. Unlike ONE-SIDED, it's
 judged right after a driver setting changes, since that's when the fault
 starts. Thresholds are in `audiomon/gated.py`.
+
+**What it can't see.** Every flag compares What U Hear with the output, or
+one What U Hear side with the other. A fault that spoils both sides alike
+(noise, distortion or a level drop on both, but not silence and not gating)
+isn't flagged, and neither is anything that goes wrong after What U Hear's
+tap (the DAC, the analog stages, the jacks). Trust your ears there; the
+meters and the debug log still help pin it down.
 
 </details>
 
