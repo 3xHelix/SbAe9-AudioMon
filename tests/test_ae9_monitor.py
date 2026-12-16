@@ -99,16 +99,17 @@ class MonitorTest(unittest.TestCase):
 
 
 class IdleCard(MonitorTest):
+    card = dict(fixture=testing.LIVE_FIXTURE)     # the whole card as it is today
     def test_finds_the_card(self):
         log = self.log_text()
-        for name in (SINK, WHAT_U_HEAR, MIC, OPTICAL):
+        for name in (SINK, testing.LIVE_WHAT_U_HEAR, MIC, testing.LIVE_OPTICAL):
             self.assertIn(f"found {name}", log)
         self.assertIn(support.FAKE_DRIVER, log)
 
     def test_nothing_playing_lets_the_card_suspend(self):
         process(600)
         self.assertEqual(self.pw.state(SINK), "suspended")
-        for name in (WHAT_U_HEAR, MIC, OPTICAL):
+        for name in (testing.LIVE_WHAT_U_HEAR, MIC, testing.LIVE_OPTICAL):
             self.assertEqual(self.pw.state(name), "suspended", name)
         self.assertTrue(self.wired("monitor"))
         for key in ("wuh", "mic", "optical"):
@@ -574,24 +575,26 @@ class OpticalWithoutLight(MonitorTest):
 
 
 class KeepAwake(MonitorTest):
+    card = dict(fixture=testing.LIVE_FIXTURE)     # the whole card as it is today
     let_idle = False
 
     def test_everything_wired_and_card_kept_running(self):
         self.assertTrue(wait_until(lambda: all(self.wired(k) for k in ("monitor", "wuh", "mic", "optical"))))
         process(600)
         self.assertEqual(self.pw.state(SINK), "running")
-        self.assertEqual(self.pw.state(WHAT_U_HEAR), "running")
+        self.assertEqual(self.pw.state(testing.LIVE_WHAT_U_HEAR), "running")
         self.assertFalse(self.view.fixed["monitor"].capture.passive)
 
 
 class AlwaysCapture(MonitorTest):
+    card = dict(fixture=testing.LIVE_FIXTURE)     # the whole card as it is today
     always_capture = True
 
     def test_inputs_wired_but_sink_can_suspend(self):
         self.assertTrue(wait_until(lambda: self.wired("wuh") and self.wired("mic")))
         process(600)
         self.assertEqual(self.pw.state(SINK), "suspended")
-        self.assertEqual(self.pw.state(WHAT_U_HEAR), "running")
+        self.assertEqual(self.pw.state(testing.LIVE_WHAT_U_HEAR), "running")
 
 
 class NoExtraSources(MonitorTest):
@@ -637,12 +640,13 @@ class WhatUHear51(MonitorTest):
 class RearRcaIn(MonitorTest):
     """Driver 0.10.1's Rear RCA In (the head unit's rear RCA jacks): its own
     meter, wired like Mic / Aux only while the AE-9 plays."""
+    card = dict(fixture=testing.LIVE_FIXTURE)     # the whole card as it is today
 
     def test_metered_while_playing_and_let_idle(self):
         rca = self.view.fixed["rear_rca"]
         self.assertEqual(rca.title_lbl.text(), "Rear RCA In")
         self.assertIn("rear RCA", rca.title_lbl.toolTip())
-        self.assertIn(f"AE-9 Rear RCA In: found {testing.REAR_RCA}", self.log_text())
+        self.assertIn(f"AE-9 Rear RCA In: found {testing.LIVE_REAR_RCA}", self.log_text())
         self.assertFalse(self.wired("rear_rca"))             # card idle: not wired
         self.pw.rear_rca_db = -20
         sid = self.pw.add_stream("Firefox", "YouTube", -14)
@@ -768,6 +772,7 @@ class OpticalOut(MonitorTest):
 
 class Formats(MonitorTest):
     """Every meter shows the stream's rate and bit depth under its stats."""
+    card = dict(fixture=testing.LIVE_FIXTURE)     # the whole card as it is today
 
     def test_every_meter_shows_rate_and_bits(self):
         for key in ("monitor", "optical_out", "wuh", "mic", "optical", "rear_rca"):

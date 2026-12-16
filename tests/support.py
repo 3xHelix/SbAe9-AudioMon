@@ -83,7 +83,10 @@ OPTICAL_HW_PARAMS = None    # the fake /proc/asound/AE9/pcm4p/sub0/hw_params
 MIC_HW_PARAMS = None        # the fake /proc/asound/AE9/pcm0c/sub0/hw_params
 MODULE_PARAMS = None        # the fake /sys/module/.../parameters
 FORMATS = ((testing.SINK, 48000), (testing.OPTICAL_OUT, 48000), (testing.MIC, 96000),
-           (testing.WHAT_U_HEAR, 96000), (testing.OPTICAL, 48000), (testing.REAR_RCA, 48000))
+           (testing.WHAT_U_HEAR, 96000), (testing.OPTICAL, 48000), (testing.REAR_RCA, 48000),
+           # the live card's names for the same nodes (testing.LIVE_FIXTURE)
+           (testing.LIVE_WHAT_U_HEAR, 96000), (testing.LIVE_OPTICAL, 48000),
+           (testing.LIVE_REAR_RCA, 48000))
 
 
 def set_optical_stream(text):
