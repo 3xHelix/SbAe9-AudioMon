@@ -14,7 +14,10 @@ controls.
 
 This release pairs with
 [SbAe9-Drv v0.14.1](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.14.1). It also runs on an AE-7,
-whose driver support is experimental (see [The AE-7](#the-ae-7)).
+whose driver support is experimental (see [The AE-7](#the-ae-7)), and is
+ready for the AE-5 and AE-5 Plus on driver 0.15.0 (see
+[The AE-5 and AE-5 Plus](#the-ae-5-and-ae-5-plus)). Every name in the window
+follows the card it finds.
 
 ---
 
@@ -31,6 +34,11 @@ whose driver support is experimental (see [The AE-7](#the-ae-7)).
   `ae9-reload` runs (driver 0.12.13+).
 - **AE-7 (experimental)**: named and metered as an AE-7, with a notice and the
   command to run when the driver's AE-7 support is off.
+- **AE-5 and AE-5 Plus (driver 0.15.0, experimental)**: named by the card
+  ("AE-5 Plus") and given the meters it has.
+- **Names the card it finds**: the top-left reads "Audio Mon" with every
+  card found under it ("AE-9", "AE-9 + AE-7"), and the settings, hover text
+  and log name the card being metered.
 - **Lets the card idle**: meters never keep the AE-9 awake by default.
 - **Manual Meters**: two 2 to 8 channel meters you wire up by hand.
 - The same four palettes, **Glass** look and UI scaling as Sound Blaster
@@ -493,6 +501,20 @@ the AE-9. The AE-7 has no optical in, rear RCA in or head unit. The
 driver's `docs/AE7.md` has the rest. Thanks to [s3boun3t](https://github.com/s3boun3t) for testing on an
 AE-7.
 
+## The AE-5 and AE-5 Plus
+
+*Experimental, and waiting on driver 0.15.0, which isn't released yet.*
+That driver runs the AE-5 and AE-5 Plus only when you turn it on
+(`sudo ae9-ae5-enable`, then reboot); until then the card stays on the
+kernel's own driver and AudioMon doesn't count it as its card.
+
+On an AE-5 Plus the window, the settings, the meters, their hover text and
+the debug log say "AE-5 Plus" (a plain AE-5: "AE-5"), and you get four
+meters: Output, Optical Out, What U Hear and Mic / Aux. The AE-5 has no
+optical in, rear RCA in or head unit. It was checked against a real AE-5
+Plus's controls and PipeWire nodes on a driver 0.15.0 test build; the plain
+AE-5 is expected to match.
+
 ---
 
 ## Driver versions
@@ -520,6 +542,7 @@ everything, use the latest
 | "Card Model" detection, the AE-7 (experimental) | [0.13.0](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.13.0) |
 | The AE-7's Optical Out meter | [0.14.0](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.14.0) |
 | The AE-7's Optical Out Mirror state; a stream Direct Mode is switched off under judged as direct | [0.14.1](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.14.1) |
+| The AE-5 and AE-5 Plus (experimental) | 0.15.0 (not released yet) |
 
 </details>
 
