@@ -113,10 +113,11 @@ class FakePipeWire:
     def _bump(self):
         self._version += 1
 
-    def _node(self, props, state="suspended"):
+    def _node(self, props, state="suspended", params=None):
         nid = self._id()
         self.objects[nid] = {"id": nid, "type": "PipeWire:Interface:Node",
-                             "info": {"state": state, "error": None, "props": dict(props), "params": {}}}
+                             "info": {"state": state, "error": None, "props": dict(props),
+                                      "params": json.loads(json.dumps(params or {}))}}
         return nid
 
     def _port(self, node_id, direction, name, channel, monitor=False):
@@ -204,8 +205,10 @@ class FakePipeWire:
     def add_card_objects(self, objects):
         """Add another card's pw-dump objects (devices and nodes, e.g.
         testing.ca0132.pw_objects() or hdmi_objects()): sinks get playback
-        and monitor ports, sources capture ports. Not touched by
-        card_present(), which is the AE-9's. Returns {node.name: id}."""
+        and monitor ports, sources capture ports. A node keeps its "params"
+        (EnumFormat, PortConfig, Props: kit 0.7.4). Not touched by
+        card_present(), which is the AE-9's (its nodes have no params).
+        Returns {node.name: id}."""
         out = {}
         for o in objects:
             if o.get("type") == "PipeWire:Interface:Device":
@@ -213,7 +216,7 @@ class FakePipeWire:
                 self.objects[did] = json.loads(json.dumps(o)) | {"id": did}
             elif o.get("type") == "PipeWire:Interface:Node":
                 props = dict(o["info"]["props"])
-                nid = self._node(props)
+                nid = self._node(props, params=o["info"].get("params"))
                 sink = props.get("media.class") == "Audio/Sink"
                 for ch in ("FL", "FR"):
                     if sink:

@@ -79,6 +79,7 @@ snd_ctl_elem_info_is_writable = _sig("snd_ctl_elem_info_is_writable", ctypes.c_i
 snd_ctl_elem_value_malloc = _sig("snd_ctl_elem_value_malloc", ctypes.c_int, _P)
 snd_ctl_elem_value_free = _sig("snd_ctl_elem_value_free", None, _vp)
 snd_ctl_elem_value_set_id = _sig("snd_ctl_elem_value_set_id", None, _vp, _vp)
+snd_ctl_elem_value_clear = _sig("snd_ctl_elem_value_clear", None, _vp)
 snd_ctl_elem_read = _sig("snd_ctl_elem_read", ctypes.c_int, _vp, _vp)
 snd_ctl_elem_write = _sig("snd_ctl_elem_write", ctypes.c_int, _vp, _vp)
 snd_ctl_elem_value_get_boolean = _sig("snd_ctl_elem_value_get_boolean", ctypes.c_int, _vp, ctypes.c_uint)
@@ -398,6 +399,10 @@ class Mixer:
     def _prep(self, key):
         c = resolve(self.controls, self.by_numid, key)
         snd_ctl_elem_id_set_numid(self._id, c.numid)
+        # Start from zeros: the kernel copies our buffer in, and a driver's
+        # get fills only what it knows (an IEC958 mask sets 1-2 of its 24
+        # bytes), so the rest would be the last control's value (kit 0.7.3)
+        snd_ctl_elem_value_clear(self._val)
         snd_ctl_elem_value_set_id(self._val, self._id)
         return c
 

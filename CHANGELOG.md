@@ -18,8 +18,31 @@ Blaster AE-9. A debugging companion to
   only the inputs the card has and its own `hw:` device), the quick toggles'
   hover text, the Auto-wire-off banner, the Manual Meters note, the log's
   mode lines and `--help`. With no card found they say "Sound Blaster".
-- Hover text for the AE-5 / AE-5 Plus meters (driver 0.15.0, opt-in), ready
-  for when the kit counts the card as supported.
+
+### Added
+
+- The AE-5 and AE-5 Plus (driver 0.15.0, experimental, opt-in with
+  `sudo ae9-ae5-enable`): detected and named by the card ("AE-5 Plus"), with
+  the meters its PCMs allow: Output, Optical Out, What U Hear and Mic / Aux
+  (no optical in, rear RCA in or head unit), and their own hover text.
+  Provisional: tested on a real AE-5 Plus's controls and PipeWire nodes
+  (driver 0.15.0-rc1); the plain AE-5 is expected to match.
+
+### Tests
+
+- The tests' settings, debug log and icons go to a temp folder as soon as
+  `tests/support.py` is imported, and `setup()` stops if the app's paths
+  aren't in it. Before, a test module that imported the app before
+  `setup()` and ran first could write the real config.
+- The listen-only check follows the app's imports through the kit's source,
+  so tests that load the kit's mixer fakes can't hide or fake a failure.
+
+### Changed (kit)
+
+- SbAe9-Kit 0.7.6: the AE-5 / AE-5 Plus on our driver are supported (only a
+  driver that runs them binds them), and a card's short name follows the
+  model ("AE-5 Plus"); the kit's mixer clears its value before each read
+  and write (AudioMon never uses the mixer); ca0132 and AE-5 test fakes.
 
 ## 0.5.3 (2026-12-16)
 

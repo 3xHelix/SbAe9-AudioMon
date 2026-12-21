@@ -2,17 +2,23 @@
 """The kernel's ca0132 driver's mixer controls, for tests: the Sound Blaster
 Z, ZxR, Recon3D, Recon3Di, AE-5 and AE-7 (boards.CA0132_MODELS).
 
-Built from the kernel source, not from a card (sound/hda/codecs/ca0132.c and
+Built from the kernel source (sound/hda/codecs/ca0132.c and
 sound/hda/common/codec.c, torvalds/linux master, read 2026-12-16): names,
 types, counts, ranges, enum items and start values as ca0132_build_controls()
-adds them, per quirk. Replace with a real `amixer -c N contents` dump once an
-owner sends one. What the source can't say, and is a guess here:
+adds them, per quirk. Kit 0.7.3 checked the AE-5 against a real AE-5 Plus
+(kernel 7.3.9; a 7.0 dump agreed but for the older layout below) and fixed:
 
-  - the HD-audio amp ranges (Front / Surround / Center / LFE / Master,
-    Capture, What U Hear: 0-90, 0x5a = 0 dB, as CA0132 dumps show);
-  - the jack controls ("... Jack", iface CARD): they come from each board's
-    pin config, and are left out;
-  - IEC958 Playback / Capture Default's start bytes.
+  - the HD-audio amps (Front / Surround / Center / LFE / Master, Capture,
+    What U Hear) are 0-99 (AMP_MAX), not 0-90;
+  - the AE-5's nine jack controls ("... Jack", iface CARD, read-only), from
+    its pin config (other cards: unknown, left out);
+  - IEC958 Playback Default reads [0x04, 0, 0, 0], the masks [0x0f, 0xff] /
+    [0x0f]; IEC958 Playback Switch and HP/Speaker Auto Detect start off.
+Still a guess: the other cards' jacks, and the start values the real card
+didn't show (a restored state hides them). Not modelled: PCM Playback
+Volume and Digital Capture Volume, alsa-lib's softvol controls (userspace),
+and kernels before about 7.1 (no separate "AE-5: Sound Filter": its items
+follow Headphone Gain's; "FX: Surround Playback Switch" is a 0-100 level).
 
 ca0132 greys nothing out (no inactive flags), and has no Direct Mode or SBX
 rule: FakeCa0132Mixer turns FakeMixer's driver rules off. Its quirks that an
@@ -33,7 +39,8 @@ from .mixer import FakeMixer
 
 BOOL, INT, ENUM, BYTES, IEC958 = (alsa.TYPE_BOOLEAN, alsa.TYPE_INTEGER, alsa.TYPE_ENUMERATED,
                                   alsa.TYPE_BYTES, alsa.TYPE_IEC958)
-AMP_MAX = 90           # HD-audio amp steps (a guess from dumps: not in the source)
+AMP_MAX = 99           # HD-audio amp steps (a real AE-5 Plus; not in the source)
+AMP_0DB = 90           # where the amps start (0x5a), and Capture's start is AMP_MAX
 
 MODELS = ("sbz", "zxr", "r3d", "r3di", "ae5", "ae7")
 EQ_PRESETS = ("Flat", "Acoustic", "Classical", "Country", "Dance", "Jazz", "New Age", "Pop",
@@ -54,9 +61,15 @@ _FX_ON = {"Surround": False, "Crystalizer": True, "Dialog Plus": True, "Smart Vo
           "Mic SVM": True, "Noise Reduction": True}
 _SLIDERS = {"Surround": 67, "Crystalizer": 65, "Dialog Plus": 50, "Smart Volume": 74,
             "X-Bass": 50}
+# the AE-5's jack controls, in order: name, a start value, and its index
+_AE5_JACKS = (("Mic Jack", False, {}), ("Line Phantom Jack", True, {}),
+              ("Line Out Front Jack", True, {}), ("Line Out Surround Phantom Jack", True, {}),
+              ("Line Out CLFE Jack", False, {}), ("Headphone Jack", True, {}),
+              ("SPDIF Phantom Jack", True, {}), ("SPDIF Phantom Jack", True, {"index": 1}),
+              ("SPDIF In Phantom Jack", True, {}))
 _CON_MASK = [0x0F, 0xFF] + [0] * 22
 _PRO_MASK = [0x0F] + [0] * 23
-_STATUS = [0x04, 0x82, 0x00, 0x02] + [0] * 20
+_STATUS = [0x04] + [0] * 23   # a real AE-5 Plus (Playback Default)
 
 
 def _c(name, type_, value, count=1, min_=0, max_=1, items=(), writable=True, **where):
@@ -70,7 +83,7 @@ def _enum(name, items, value=0):
     return _c(name, ENUM, value, max_=len(items) - 1, items=items)
 
 
-def _vol(name, value=AMP_MAX, count=2, max_=AMP_MAX, min_=0):
+def _vol(name, value=AMP_0DB, count=2, max_=AMP_MAX, min_=0):
     return _c(name, INT, value if count == 1 else [value] * count, count, min_, max_)
 
 
@@ -91,9 +104,11 @@ def controls(model, led_strip=True):
         _vol("Surround Playback Volume"), _sw("Surround Playback Switch", count=2),
         _vol("Center Playback Volume", count=1), _sw("Center Playback Switch"),
         _vol("LFE Playback Volume", count=1), _sw("LFE Playback Switch"),
-        _vol("Capture Volume"), _sw("Capture Switch", count=2),
+        _vol("Capture Volume", AMP_MAX), _sw("Capture Switch", count=2),
         _vol("What U Hear Capture Volume"), _sw("What U Hear Capture Switch", count=2),
-        _sw("HP/Speaker Auto Detect Playback Switch"),
+        # on only when the headphone pin can sense a plug (ca0132_config):
+        # off on the AE-5 Plus
+        _sw("HP/Speaker Auto Detect Playback Switch", model != "ae5"),
         # the virtual master over Front / Surround / Center / LFE
         _vol("Master Playback Volume", count=1), _sw("Master Playback Switch"),
     ]
@@ -139,15 +154,19 @@ def controls(model, led_strip=True):
         out.append(_c(f"EQ Band{band} Playback Volume", INT, 24, max_=48))
     digital_out = model != "zxr"           # the ZxR's S/PDIF is on its DBPro board
     digital_in = model in ("sbz", "r3d")
+    if model == "ae5":                     # its pin config's jacks, as on a real AE-5 Plus
+        card = alsa.IFACE_CARD
+        for name, plugged, where in _AE5_JACKS:
+            out.append(_c(name, BOOL, plugged, writable=False, iface=card, **where))
     if digital_out:
-        out += [_c("IEC958 Playback Con Mask", IEC958, list(_CON_MASK), max_=0, writable=False),
-                _c("IEC958 Playback Pro Mask", IEC958, list(_PRO_MASK), max_=0, writable=False),
-                _c("IEC958 Playback Default", IEC958, list(_STATUS), max_=0),
-                _sw("IEC958 Playback Switch", True),
+        out += [_c("IEC958 Playback Con Mask", IEC958, list(_CON_MASK), max_=1, writable=False),
+                _c("IEC958 Playback Pro Mask", IEC958, list(_PRO_MASK), max_=1, writable=False),
+                _c("IEC958 Playback Default", IEC958, list(_STATUS), max_=1),
+                _sw("IEC958 Playback Switch", False),
                 _sw("IEC958 Default PCM Playback Switch", False)]
     if digital_in:
         out += [_sw("IEC958 Capture Switch", True),
-                _c("IEC958 Capture Default", IEC958, list(_STATUS), max_=0, writable=False)]
+                _c("IEC958 Capture Default", IEC958, list(_STATUS), max_=1, writable=False)]
     # channel maps (iface PCM): the analog PCM's own 6-channel map, then the
     # HD-audio core's for the other PCMs (What U Hear 2, digital 1)
     pcm = alsa.IFACE_PCM

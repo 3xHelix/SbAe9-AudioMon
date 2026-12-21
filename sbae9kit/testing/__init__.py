@@ -24,8 +24,11 @@ graph and ALSA mixer built from snapshots of the real card (tools/snapshot_card.
     (here)     write_reload_notice / dead_pid: ae9-reload's notice file;
                fake_sound_tree + AE9_CARD, AE7_CARD, ...: cards for detection
                (SBZ_CARD, ZXR_CARD, ...: cards on the kernel's ca0132 driver)
-    ca0132     the ca0132 cards' controls (from the kernel source) and
-               FakeCa0132Mixer (imports sbae9kit.mixer, as mixer does)
+    ca0132     the ca0132 cards' controls (from the kernel source, checked
+               against a real AE-5 Plus) and FakeCa0132Mixer (imports
+               sbae9kit.mixer, as mixer does)
+    ae5        the AE-5 / AE-5 Plus on our driver (0.15.0): FakeAe5Mixer, its
+               PipeWire objects, card_info (from an AE-5 Plus, kit 0.7.3)
     mixer      FakeMixer, the card's ALSA controls (control apps only; it
                imports sbae9kit.mixer, so listen-only apps don't import it)
 
@@ -119,8 +122,13 @@ AE7_CARD = ("AE7", "Sound Blaster AE-7", "Creative Labs Sound Blaster AE-7 at 0x
             (0x1102, 0x0081), "snd-hda-codec-creative-ae9", ("0p", "0c", "2c", "4p"))   # driver 0.14: optical out
 AE7_INTREE = ("Generic", "HD-Audio Generic", "HD-Audio Generic at 0xfc004000 irq 45",
               (0x1102, 0x0081), "snd_hda_intel", ("0p", "0c"))   # an AE-7 on the in-tree driver
-AE5_CARD = ("AE5", "Sound Blaster AE-5", "Creative Labs Sound Blaster AE-5 at 0xfc104000 irq 46",
-            (0x1102, 0x0051), "snd-hda-codec-creative-ae9", ("0p", "0c"))   # reserved
+# The AE-5 on our driver (0.15.0; supported from kit 0.7.6), as the
+# ae5-port build names it; one model, the name by subsystem (testing.ae5)
+AE5_CARD = ("AE5", "Sound BlasterX AE-5", "Creative Labs Sound BlasterX AE-5 at 0xfc504000 irq 44",
+            (0x1102, 0x0051), "snd-hda-codec-creative-ae9", ("0p", "0c", "2c", "4p"))
+AE5_PLUS_CARD = ("AE5", "Sound BlasterX AE-5 Plus",
+                 "Creative Labs Sound BlasterX AE-5 Plus at 0xfc504000 irq 44",
+                 (0x1102, 0x0191), "snd-hda-codec-creative-ae9", ("0p", "0c", "2c", "4p"))
 # Cards on the kernel's ca0132 driver (boards.find_cards(drivers=("ae", "ca0132"))):
 # a 7th field, the card's codecs, each {"name", "subsystem"} (Vendor Id
 # 0x11020011 unless "vendor" says otherwise), written to /proc/asound/<id>/codec#N.
@@ -286,3 +294,6 @@ DRIVER_VERSION = "0.14.1"   # the driver the live fixtures (LIVE_*) match
 # controls, types, ranges and items; only the card's state differed. Kit
 # 0.4.9 added the second Playback Channel Map (device 0) from 0.14.1. The
 # fake's EQ rule follows 0.14.0 on (FakeMixer eq_alone).
+# Checked against 0.15.0-rc1 (2026-12-20, unreleased): the same 76 controls,
+# types, ranges and items (the real card lists that Channel Map first), so
+# not swapped; re-snapshot on the released 0.15.0.
