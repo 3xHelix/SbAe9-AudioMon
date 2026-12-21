@@ -5,6 +5,22 @@ Blaster AE-9. A debugging companion to
 [SbAe9-Drv](https://github.com/3xHelix/SbAe9-Drv) and
 [SbAe9-SBC](https://github.com/3xHelix/SbAe9-SBC).
 
+## 0.5.5 (unreleased)
+
+### Changed
+
+- On an AE-7 the Let-idle note and tooltip name native DSD again, with the
+  option that turns it on: "native DSD with ae7_dsd=1" (driver 0.14.2,
+  opt-in). AudioMon doesn't meter a DSD stream; with Let idle on (the
+  default) the player can open `hw:AE7,0`.
+- README: pairs with driver 0.14.2; the AE-7's native DSD64.
+
+### Changed (kit)
+
+- SbAe9-Kit 0.8.1: the AE-7's row names its DSD option (`dsd_option`,
+  "ae7_dsd"); the test mixer refuses out-of-range enum writes, as the
+  driver does. AudioMon never uses the mixer.
+
 ## 0.5.4 (2026-12-20)
 
 For [driver 0.14.1](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.14.1); every card name follows the card found, and ready for the AE-5 / AE-5 Plus on driver 0.15.0.

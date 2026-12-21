@@ -301,7 +301,9 @@ def card_texts():
     {name: text}. MainWindow.show_card_name() puts them in place."""
     card, short = core.card(), core.card_short()
     dev = f"hw:{card.id},0" if card else "the card's hw:…,0"
-    why = ("native DSD, bit-perfect mpd" if card is None or card.has("dsd") else "bit-perfect mpd")
+    dsd_opt = card.model.features.get("dsd_option") if card else None     # the AE-7's "ae7_dsd" (0.14.2)
+    why = ("native DSD, bit-perfect mpd" if card is None or card.has("dsd")
+           else f"native DSD with {dsd_opt}=1, bit-perfect mpd" if dsd_opt else "bit-perfect mpd")
     taps = [k for k, _, _, _ in monitor.card_taps(core.card())]
     names = [monitor.SHORT_NAMES[k] for k in taps if k in ("wuh", "mic", "optical", "rear_rca")]
     inputs = " / ".join(names)

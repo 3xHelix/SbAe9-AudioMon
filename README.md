@@ -13,7 +13,7 @@ changes your audio: it only adds its own meter links and reads the driver's
 controls.
 
 This release pairs with
-[SbAe9-Drv v0.14.1](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.14.1). It also runs on an AE-7,
+[SbAe9-Drv v0.14.2](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.14.2). It also runs on an AE-7,
 whose driver support is experimental (see [The AE-7](#the-ae-7)), and is
 ready for the AE-5 and AE-5 Plus on driver 0.15.0 (see
 [The AE-5 and AE-5 Plus](#the-ae-5-and-ae-5-plus)). Every name in the window
@@ -498,7 +498,14 @@ driver 0.14.0 the AE-7 has an optical out too (44.1-96 kHz), and AudioMon
 adds its Optical Out meter. On driver 0.14.0 that jack is silent while it
 idles; from 0.14.1 it follows the AE-7's Optical Out Mirror switch, as on
 the AE-9. The AE-7 has no optical in, rear RCA in or head unit. The
-driver's `docs/AE7.md` has the rest. Thanks to [s3boun3t](https://github.com/s3boun3t) for testing on an
+driver's `docs/AE7.md` has the rest.
+
+Driver 0.14.2 adds native DSD64 on the AE-7, off unless you turn it on
+(`ae7_dsd=1`). As on the AE-9, AudioMon doesn't meter a DSD stream (the
+player opens `hw:AE7,0` itself, past PipeWire): keep "Let the AE-7 idle" on
+(the default) so PipeWire lets go of the card and the player can open it.
+
+Thanks to [s3boun3t](https://github.com/s3boun3t) for testing on an
 AE-7.
 
 ## The AE-5 and AE-5 Plus
@@ -542,6 +549,7 @@ everything, use the latest
 | "Card Model" detection, the AE-7 (experimental) | [0.13.0](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.13.0) |
 | The AE-7's Optical Out meter | [0.14.0](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.14.0) |
 | The AE-7's Optical Out Mirror state; a stream Direct Mode is switched off under judged as direct | [0.14.1](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.14.1) |
+| The AE-7's native DSD64 (opt-in, `ae7_dsd=1`), named in the Let-idle note | [0.14.2](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.14.2) |
 | The AE-5 and AE-5 Plus (experimental) | 0.15.0 (not released yet) |
 
 </details>

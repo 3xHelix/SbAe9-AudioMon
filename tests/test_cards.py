@@ -220,6 +220,8 @@ class CardNamesOnAnAE7(MonitorTest):
         self.assertIn("hw:AE7,0", s.idle_cb.hint_lbl.text())
         self.assertIn("What U Hear / Mic / Aux are only wired", s.idle_cb.hint_lbl.text())
         self.assertNotIn("Rear RCA", s.idle_cb.hint_lbl.text())     # the AE-7 has none
+        self.assertIn("native DSD with ae7_dsd=1", s.idle_cb.hint_lbl.text())   # opt-in, driver 0.14.2
+        self.assertIn("native DSD with ae7_dsd=1", self.win.q_idle.toolTip())
         self.assertIn("AE-7 mode started", self.log_text())
 
     def test_texts_follow_a_card_change(self):
