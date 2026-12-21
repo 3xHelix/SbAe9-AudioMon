@@ -5,6 +5,22 @@ Blaster AE-9. A debugging companion to
 [SbAe9-Drv](https://github.com/3xHelix/SbAe9-Drv) and
 [SbAe9-SBC](https://github.com/3xHelix/SbAe9-SBC).
 
+## 0.5.4 (unreleased)
+
+### Changed
+
+- The top-left corner reads "Audio Mon", with every card found under it:
+  "AE-9", "AE-7", "AE-9 + AE-7" (by card number) or "No card found". Before,
+  it always said "AE-9" when no card was found, and named only the first of
+  two cards. The sidebar heading names the card metered ("AE-7 Monitoring").
+- Every card name follows the card found, never a fixed "AE-9": the Settings
+  page (Auto-wire, Let idle, Always capture and their notes, which now list
+  only the inputs the card has and its own `hw:` device), the quick toggles'
+  hover text, the Auto-wire-off banner, the Manual Meters note, the log's
+  mode lines and `--help`. With no card found they say "Sound Blaster".
+- Hover text for the AE-5 / AE-5 Plus meters (driver 0.15.0, opt-in), ready
+  for when the kit counts the card as supported.
+
 ## 0.5.3 (2026-12-16)
 
 For [driver 0.14.1](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.14.1); fixes from two reviews of the code, and AE-7 rules from the driver.

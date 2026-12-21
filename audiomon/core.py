@@ -147,17 +147,31 @@ def card_id():
     return c.id if c else ae9.boards.DEFAULT_ID
 
 
+NO_CARD = "Sound Blaster"   # what names say when no card is found
+
+
 def card_short():
-    """The detected card's short name for titles and labels: "AE-9", "AE-7"
-    ("AE-9" when no card is found, as before)."""
+    """The detected card's short name for titles and labels: "AE-9", "AE-7",
+    "AE-5" ("Sound Blaster" when no card is found)."""
     c = card()
-    return c.short if c else "AE-9"
+    return c.short if c else NO_CARD
+
+
+def cards_label():
+    """Every card found, for the header: "AE-9", "AE-7", "AE-9 + AE-7" (by
+    card number), "2× AE-9"; "No card found" when there's none."""
+    shorts = [c.short for c in cards()]
+    if not shorts:
+        return "No card found"
+    return " + ".join(f"{shorts.count(s)}× {s}" if shorts.count(s) > 1 else s
+                      for s in dict.fromkeys(shorts))
 
 
 def card_name():
-    """The detected card's full name for sentences: "Sound Blaster AE-9"."""
+    """The detected card's full name for sentences: "Sound Blaster AE-9"
+    ("Sound Blaster card" when none is found)."""
     c = card()
-    return c.name if c else "Sound Blaster AE-9"
+    return c.name if c else f"{NO_CARD} card"
 
 
 def driver_info():

@@ -3,7 +3,9 @@
 meters the card it finds, from fake /sys/class/sound trees. An AE-9 looks
 exactly as before; an AE-7 gets only the meters its PCMs allow."""
 
+import types
 import unittest
+from unittest import mock
 
 from PySide6.QtWidgets import QLabel
 
@@ -41,16 +43,34 @@ class Detection(unittest.TestCase):
         self.assertEqual(driverstate.card_proc(), "/proc/asound/AE7")
         self.assertEqual(driverstate.reload_paths()[1], "/proc/asound/AE7")
 
+    def test_cards_label(self):
+        support.sound_tree(testing.HDMI_CARD, testing.AE9_CARD, testing.USB_CARD)
+        self.assertEqual(core.cards_label(), "AE-9")         # other makers' cards aren't named
+        support.sound_tree(testing.AE7_CARD)
+        self.assertEqual(core.cards_label(), "AE-7")
+        support.sound_tree(testing.AE7_INTREE)
+        self.assertEqual(core.cards_label(), "No card found")   # not on our driver
+        two = [types.SimpleNamespace(short="AE-9")] * 2 + [types.SimpleNamespace(short="AE-7")]
+        with mock.patch.object(core, "cards", lambda: two):
+            self.assertEqual(core.cards_label(), "2× AE-9 + AE-7")
+
+    def test_ae5_hover_text(self):
+        ae5 = types.SimpleNamespace(key="ae5", id="AE5", short="AE-5")
+        self.assertIn("hw:AE5,4", monitor.details("optical_out", ae5))
+        self.assertIn("AE-5's main output", monitor.details("monitor", ae5))
+        self.assertNotIn("AE-9", monitor.details("mic", ae5))
+
     def test_ae7_on_the_in_tree_driver_is_not_ours(self):
         support.sound_tree(testing.AE7_INTREE, testing.HDMI_CARD)
         self.assertIsNone(core.card())
-        self.assertEqual(core.card_short(), "AE-9")                 # as before detection
+        self.assertEqual(core.card_short(), "Sound Blaster")        # no card: no model named
         self.assertEqual(list(self.taps()), ALL)
         self.assertEqual(driverstate.card_proc(), "/proc/asound/AE9")
 
     def test_no_card(self):
         support.sound_tree()
         self.assertIsNone(core.card())
+        self.assertEqual(core.cards_label(), "No card found")
         self.assertEqual(list(self.taps()), ALL)
         self.assertEqual(core.card_id(), "AE9")
 
@@ -58,6 +78,7 @@ class Detection(unittest.TestCase):
         support.sound_tree(testing.AE7_CARD, testing.AE9_CARD)
         self.assertEqual(core.card().short, "AE-7")
         self.assertEqual([c.id for c in core.cards()], ["AE7", "AE9"])
+        self.assertEqual(core.cards_label(), "AE-7 + AE-9")
 
     def test_hw_params_follow_the_card(self):
         support.sound_tree(testing.AE7_CARD)
@@ -154,6 +175,13 @@ class TwoCards(MonitorTest):
                                     "device.api": "alsa"}, kind)
         self.pw.card_present(True)
 
+    def test_header_names_both_cards(self):
+        """The top-left names every card found; the status bar the one metered."""
+        self.assertEqual(self.win.title_bar.device_lbl.text(), "AE-9 + AE-7")
+        self.assertEqual(self.win.logo_lbl.text(), "AE-9")
+        titles = [w.text() for w in self.win.title_bar.findChildren(QLabel)]
+        self.assertIn("Audio Mon", titles)
+
     def test_meters_the_first(self):
         self.assertEqual(self.view.card.id, "AE9")
         self.assertEqual(self.view.match_card.id, "AE9")
@@ -161,6 +189,39 @@ class TwoCards(MonitorTest):
         process(300)
         self.assertIn("AE-9 Output (monitor): found", self.log_text())
         self.assertNotIn("0000_07_00", self.log_text())          # never the AE-7's nodes
+
+
+class CardNamesOnAnAE7(MonitorTest):
+    """Every card name in the window follows the card found (0.5.4)."""
+    cards = (testing.AE7_CARD,)
+
+    def tearDown(self):
+        super().tearDown()
+        support.sound_tree(testing.AE9_CARD)
+
+    def test_no_ae9_anywhere(self):
+        s = self.win.settings
+        texts = [s.auto_cb.text(), s.auto_cb.hint_lbl.text(), s.idle_cb.text(), s.idle_cb.hint_lbl.text(),
+                 s.capture_cb.hint_lbl.text(), self.win.monitor.off_lbl.text(),
+                 self.win.manual.hint_lbl.text(), self.win.q_auto.toolTip(), self.win.q_idle.toolTip(),
+                 self.win.side_caption.text(), self.win.title_bar.device_lbl.text(), self.win.logo_lbl.text()]
+        for t in texts:
+            self.assertNotIn("AE-9", t)
+            self.assertNotIn("AE9", t)
+        self.assertEqual(s.auto_cb.text(), "Auto-wire AE-7")
+        self.assertEqual(s.idle_cb.text(), "Let the AE-7 idle")
+        self.assertIn("hw:AE7,0", s.idle_cb.hint_lbl.text())
+        self.assertIn("What U Hear / Mic / Aux are only wired", s.idle_cb.hint_lbl.text())
+        self.assertNotIn("Rear RCA", s.idle_cb.hint_lbl.text())     # the AE-7 has none
+        self.assertIn("AE-7 mode started", self.log_text())
+
+    def test_texts_follow_a_card_change(self):
+        old = self.view
+        support.sound_tree(testing.AE9_CARD)
+        self.assertTrue(wait_until(lambda: self.view is not old and self.view.card is not None))
+        self.assertEqual(self.win.settings.auto_cb.text(), "Auto-wire AE-9")
+        self.assertIn("Rear RCA In", self.win.settings.idle_cb.hint_lbl.text())
+        self.assertIn("hw:AE9,0", self.win.q_idle.toolTip())
 
 
 class CardsChangeWhileRunning(MonitorTest):
@@ -182,6 +243,7 @@ class CardsChangeWhileRunning(MonitorTest):
         self.assertEqual(self.win.windowTitle(), "SbAe9-AudioMon — AE-7")
         self.assertEqual(self.win.title_bar.device_lbl.text(), "AE-7")
         self.assertEqual(self.win.logo_lbl.text(), "AE-7")
+        self.assertEqual(self.win.side_caption.text(), "AE-7 Monitoring")
         self.assertIn("Cards changed (now: AE-7 (card 0)); rebuilding meters", self.log_text())
 
     def test_renumbered_cards_refresh_the_card_filter(self):

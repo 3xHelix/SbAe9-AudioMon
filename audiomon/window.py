@@ -47,8 +47,8 @@ class MonitorPage(Page):
         self.off_banner.setObjectName("banner")
         bl = QHBoxLayout(self.off_banner)
         bl.setContentsMargins(14, 10, 14, 10)
-        bl.addWidget(label("Auto-wire AE-9 is off, so nothing is being monitored. "
-                           "Turn it on in Settings, or use Manual Meters.", wrap=True), 1)
+        self.off_lbl = label(card_texts()["off_banner"], wrap=True)
+        bl.addWidget(self.off_lbl, 1)
         self.body.addWidget(self.off_banner)
         self.holder = QVBoxLayout()
         self.body.addLayout(self.holder, 1)
@@ -98,9 +98,8 @@ class ManualPage(Page):
         super().__init__("Manual Meters")
         self.win = win
         self.view = None
-        self.body.addWidget(label(
-            "Two meters with unlinked input ports (sbae9-audiomon.in and .out). Wire anything into them with Helvum, "
-            "qpwgraph or pw-link. They run alongside the AE-9 monitor.", "hint", wrap=True))
+        self.hint_lbl = label(card_texts()["manual_hint"], "hint", wrap=True)
+        self.body.addWidget(self.hint_lbl)
         self.holder = QVBoxLayout()
         self.body.addLayout(self.holder, 1)
 
@@ -133,28 +132,16 @@ class SettingsPage(Page):
             h = label(hint, "hint", wrap=True)
             h.setContentsMargins(30, 0, 0, 6)
             self.body.addWidget(h)
+            cb.hint_lbl = h
             return cb
 
         self.body.addWidget(label("Monitoring", "sectionTitle"))
-        self.auto_cb = check(
-            "Auto-wire AE-9",
-            "Meter the AE-9's output, the optical output, What U Hear, Mic / Aux, Optical In, Rear RCA In and "
-            "every app stream playing to the AE-9. Listen-only: never changes defaults, moves "
-            "streams or changes mixer controls (it only reads a few, for the log).",
-            cfg["mode"] == "ae9", win.set_auto)
-        self.idle_cb = check(
-            "Let the AE-9 idle",
-            "Meters never keep the card awake. The output, optical output and app meters are passive, and "
-            "What U Hear / Mic / Aux / Optical In / Rear RCA In are only wired while the AE-9 sink is running. "
-            "Off: everything stays wired and the AE-9 never suspends. Keep it on if a player opens "
-            "hw:AE9,0 directly (native DSD, bit-perfect mpd): with it off PipeWire holds that device "
-            "and the player can't open it.",
-            cfg["let_idle"], win.set_let_idle)
-        self.capture_cb = check(
-            "Always capture inputs",
-            "Comparison mode: keep What U Hear / Mic / Aux / Optical In / Rear RCA In wired while the card idles "
-            "(their capture converters and DMA stay running). The sink can still suspend.",
-            cfg["always_capture"], win.set_always_capture)
+        t = card_texts()
+        self.auto_cb = check(t["auto"], t["auto_hint"], cfg["mode"] == "ae9", win.set_auto)
+        self.idle_cb = check(t["idle"], t["idle_hint"], cfg["let_idle"], win.set_let_idle)
+        self.capture_cb = check("Always capture inputs", t["capture_hint"],
+                                cfg["always_capture"], win.set_always_capture)
+
 
         self.body.addSpacing(6)
         self.body.addWidget(label("Window", "sectionTitle"))
@@ -229,6 +216,13 @@ class SettingsPage(Page):
         self.body.addStretch(1)
         self.sync()
 
+    def show_card_texts(self, t):
+        self.auto_cb.setText(t["auto"])
+        self.auto_cb.hint_lbl.setText(t["auto_hint"])
+        self.idle_cb.setText(t["idle"])
+        self.idle_cb.hint_lbl.setText(t["idle_hint"])
+        self.capture_cb.hint_lbl.setText(t["capture_hint"])
+
     def _scale_moved(self, v):
         snapped = T.clamp_scale(v)
         if snapped != v:
@@ -280,8 +274,8 @@ class AppTitleBar(frame.TitleBar):
         h.setSpacing(4)
         names = QVBoxLayout()
         names.setSpacing(0)
-        names.addWidget(label("SbAe9-AudioMon", "appTitle"))
-        self.device_lbl = label(core.card_short(), "deviceName")
+        names.addWidget(label("Audio Mon", "appTitle"))
+        self.device_lbl = label(core.cards_label(), "deviceName")
         names.addWidget(self.device_lbl)
         h.addLayout(names)
         h.addStretch(1)
@@ -300,6 +294,38 @@ class AppTitleBar(frame.TitleBar):
             b.clicked.connect(slot)
             h.addWidget(b, 0, Qt.AlignmentFlag.AlignTop)
             self.buttons.append(b)
+
+
+def card_texts():
+    """Every card-named text in the window, for the card found (core.card()):
+    {name: text}. MainWindow.show_card_name() puts them in place."""
+    short, cid = core.card_short(), core.card_id()
+    taps = [k for k, _, _, _ in monitor.card_taps(core.card())]
+    names = [monitor.SHORT_NAMES[k] for k in taps if k in ("wuh", "mic", "optical", "rear_rca")]
+    inputs = " / ".join(names)
+    outs = "output, the optical output" if "optical_out" in taps else "output"
+    passive = "The output, optical output and app meters are" if "optical_out" in taps \
+        else "The output and app meters are"
+    return {
+        "off_banner": f"Auto-wire {short} is off, so nothing is being monitored. "
+                      "Turn it on in Settings, or use Manual Meters.",
+        "manual_hint": "Two meters with unlinked input ports (sbae9-audiomon.in and .out). Wire anything into "
+                       f"them with Helvum, qpwgraph or pw-link. They run alongside the {short} monitor.",
+        "auto": f"Auto-wire {short}",
+        "auto_hint": f"Meter the {short}'s {outs}, {', '.join(names)} and every app stream "
+                     f"playing to the {short}. Listen-only: never changes defaults, moves streams or changes "
+                     "mixer controls (it only reads a few, for the log).",
+        "idle": f"Let the {short} idle",
+        "idle_hint": f"Meters never keep the card awake. {passive} passive, and {inputs} are only wired "
+                     f"while the {short} sink is running. Off: everything stays wired and the {short} never "
+                     f"suspends. Keep it on if a player opens hw:{cid},0 directly (native DSD, bit-perfect "
+                     "mpd): with it off PipeWire holds that device and the player can't open it.",
+        "capture_hint": f"Comparison mode: keep {inputs} wired while the card idles (their capture converters "
+                        "and DMA stay running). The sink can still suspend.",
+        "q_auto": f"Auto-wire {short} (Settings → Monitoring)",
+        "q_idle": f"Let the {short} idle (Settings → Monitoring). Keep it on if a player opens hw:{cid},0 "
+                  "directly (native DSD, bit-perfect mpd).",
+    }
 
 
 NAV = (("Monitor", "wave"), ("Event Log", "log"), None, ("Manual Meters", "mixer"))
@@ -332,7 +358,8 @@ class MainWindow(QWidget):
         sl = QVBoxLayout(side)
         sl.setContentsMargins(0, 10, 0, 12)
         sl.setSpacing(2)
-        sl.addWidget(label("AE-9 Monitoring", "sideCaption"))
+        self.side_caption = label(f"{core.card_short()} Monitoring", "sideCaption")
+        sl.addWidget(self.side_caption)
         sl.addSpacing(4)
         self.stack = QStackedWidget()
         self.stack.setObjectName("content")
@@ -408,10 +435,9 @@ class MainWindow(QWidget):
             ql.addWidget(rb)
             return rb
 
-        self.q_auto = quick("Auto-wire", "Auto-wire AE-9 (Settings → Monitoring)", self.set_auto)
-        self.q_idle = quick("Let idle", "Let the AE-9 idle (Settings → Monitoring). Keep it on if a player "
-                                     "opens hw:AE9,0 directly (native DSD, bit-perfect mpd).",
-                       self.set_let_idle)
+        t = card_texts()
+        self.q_auto = quick("Auto-wire", t["q_auto"], self.set_auto)
+        self.q_idle = quick("Let idle", t["q_idle"], self.set_let_idle)
         self.q_capture = quick("Always capture", "Always capture inputs (Settings → Monitoring)",
                                self.set_always_capture)
         bl.addWidget(self.quick)
@@ -504,10 +530,18 @@ class MainWindow(QWidget):
         self._refresh_status()
 
     def show_card_name(self):
-        """The detected card's name in the title, header and status bar."""
+        """The detected card's name in the title and status bar; every card
+        found in the header."""
         short = core.card_short()
         self.setWindowTitle(f"SbAe9-AudioMon — {short}")
-        self.title_bar.device_lbl.setText(short)
+        self.title_bar.device_lbl.setText(core.cards_label())
+        self.side_caption.setText(f"{short} Monitoring")
+        t = card_texts()
+        self.monitor.off_lbl.setText(t["off_banner"])
+        self.manual.hint_lbl.setText(t["manual_hint"])
+        self.settings.show_card_texts(t)
+        self.q_auto.setToolTip(t["q_auto"])
+        self.q_idle.setToolTip(t["q_idle"])
         self.logo_lbl.setText(short)
 
     def reset_dropouts(self):
@@ -525,7 +559,7 @@ class MainWindow(QWidget):
         self.cfg["let_idle"] = on
         save_config(self.cfg)
         self.sync_controls()
-        self.log(f"'Let the AE-9 idle' turned {'on' if on else 'off'}; rebuilding meters")
+        self.log(f"'Let the {core.card_short()} idle' turned {'on' if on else 'off'}; rebuilding meters")
         self.monitor.rebuild()
 
     def set_always_capture(self, on):
