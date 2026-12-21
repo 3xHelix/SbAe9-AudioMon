@@ -90,6 +90,8 @@ class Model:
 #   direct_51        Direct Mode in 5.1 (the AE-7's is stereo only: Windows
 #                    switches 5.1 speakers to Direct Stereo)
 #   dsd              DSD64
+#   dsd_option       the module option that turns DSD on where it's opt-in
+#                    (the AE-7's "ae7_dsd", driver 0.14.2); dsd stays False there
 #   hp_gain          "switch" (on the head unit) or "software" (a Headphone Gain control)
 #   hp_gain_names    the software Headphone Gain's levels, as Windows words them
 #   dsp_51_analog    analog 5.1 in DSP mode
@@ -139,7 +141,13 @@ MODELS = {
                  # Line-In mode, Line-In Capture Volume, passthrough on a receiver
                  provisional=True, features={
         "head_unit": False, "optical_in": False, "direct_51": False,
-        "dsd": False,                     # none released (opt-in ae7_dsd is in development)
+        "dsd": False,                     # off by default: driver 0.14.2 has it opt-in
+                                          # (dsd_option); SBC v0.30.0 has a switch for it
+        "dsd_option": "ae7_dsd",          # module option: with it on (and pcm_dsd, the
+                                          # default) hw:AE7,0 also offers DSD_U32_BE, 2 ch,
+                                          # 88.2 kHz, with Direct Mode on only. Read it
+                                          # (ae9.module_param) to know; it's read at the
+                                          # next stream open
         "hp_gain": "software", "hp_gain_names": _SW_GAIN, "dsp_51_analog": True,
         "optical_out_max": 96000,         # PCM 4, "AE-7 Optical Out", 44.1-96 kHz (its
                                           # converter tops out at 96), 16/24-bit; silent

@@ -175,6 +175,10 @@ class FakeMixer:
         if c.type == alsa.TYPE_BOOLEAN:
             value = bool(value)
         self.writes.append((name, value))
+        if c.type == alsa.TYPE_ENUMERATED and not 0 <= int(value) < len(c.items):
+            # the driver refuses an item past the list, changing nothing
+            # (every enum from driver 0.14.2; the real set() raises the same)
+            raise alsa.AlsaError(errno.EINVAL, f"write {name}")
         if c.type == alsa.TYPE_INTEGER:
             value = max(c.min, min(c.max, int(round(value))))   # as the real set() clamps
         if isinstance(self._value(c), (list, tuple)):
