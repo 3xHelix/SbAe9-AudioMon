@@ -14,7 +14,9 @@ adds them, per quirk. Kit 0.7.3 checked the AE-5 against a real AE-5 Plus
     its pin config (other cards: unknown, left out);
   - IEC958 Playback Default reads [0x04, 0, 0, 0], the masks [0x0f, 0xff] /
     [0x0f]; IEC958 Playback Switch and HP/Speaker Auto Detect start off.
-Still a guess: the other cards' jacks, and the start values the real card
+Kit 0.7.7 adds the dB scales (FakeMixer.db_scale()) from the same card's
+TLVs, and the LED strip reads and writes as bytes (get_bytes / set_bytes:
+3 bytes, R G B, per LED). Still a guess: the other cards' jacks, and the start values the real card
 didn't show (a restored state hides them). Not modelled: PCM Playback
 Volume and Digital Capture Volume, alsa-lib's softvol controls (userspace),
 and kernels before about 7.1 (no separate "AE-5: Sound Filter": its items
@@ -83,8 +85,17 @@ def _enum(name, items, value=0):
     return _c(name, ENUM, value, max_=len(items) - 1, items=items)
 
 
-def _vol(name, value=AMP_0DB, count=2, max_=AMP_MAX, min_=0):
-    return _c(name, INT, value if count == 1 else [value] * count, count, min_, max_)
+# dB scales (FakeMixer db_scale()), as a real AE-5 Plus's TLVs: the amps
+# -90 dB at 0 in 1 dB steps (AMP_0DB = 0 dB, AMP_MAX = +9 dB), the virtual
+# master -99 dB at 0; the EQ bands -24..+24 dB; Wedge Angle's TLV gives its
+# degrees as "dB" (20 at 0). Other cards: the same codec, so the same scales
+AMP_DB = [-90.0, 1.0, False]
+MASTER_DB = [-99.0, 1.0, False]
+EQ_DB = [-24.0, 1.0, False]
+
+
+def _vol(name, value=AMP_0DB, count=2, max_=AMP_MAX, min_=0, db=AMP_DB):
+    return _c(name, INT, value if count == 1 else [value] * count, count, min_, max_, db=list(db))
 
 
 def _sw(name, value=True, count=1):
@@ -110,7 +121,7 @@ def controls(model, led_strip=True):
         # off on the AE-5 Plus
         _sw("HP/Speaker Auto Detect Playback Switch", model != "ae5"),
         # the virtual master over Front / Surround / Center / LFE
-        _vol("Master Playback Volume", count=1), _sw("Master Playback Switch"),
+        _vol("Master Playback Volume", count=1, db=MASTER_DB), _sw("Master Playback Switch"),
     ]
     for fx in OUT_EFFECTS:
         out.append(_sw(f"FX: {fx} Playback Switch", _FX_ON[fx]))
@@ -148,10 +159,10 @@ def controls(model, led_strip=True):
     # tuning controls (ENABLE_TUNING_CONTROLS is on in the source)
     # Wedge Angle starts at 10, below its 20-180 range: the driver stores
     # "30 - 20" and its get doesn't add the 20 back
-    out += [_c("Wedge Angle Capture Volume", INT, 10, min_=20, max_=180),
+    out += [_c("Wedge Angle Capture Volume", INT, 10, min_=20, max_=180, db=[20.0, 1.0, False]),
             _c("SVM Level Capture Volume", INT, 74, max_=100)]
     for band in range(10):                 # 0-48 = -24..+24 dB, 24 = 0 dB
-        out.append(_c(f"EQ Band{band} Playback Volume", INT, 24, max_=48))
+        out.append(_c(f"EQ Band{band} Playback Volume", INT, 24, max_=48, db=list(EQ_DB)))
     digital_out = model != "zxr"           # the ZxR's S/PDIF is on its DBPro board
     digital_in = model in ("sbz", "r3d")
     if model == "ae5":                     # its pin config's jacks, as on a real AE-5 Plus

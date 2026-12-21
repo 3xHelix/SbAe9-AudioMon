@@ -15,7 +15,9 @@ pass them in.
     glass     Glass: see-through backgrounds, KDE blur behind
     desktop   UI scale, XWayland choice, WM_CLASS, relaunch, app icon
     frame     the frameless window's title bar and edge grips
+    updates   the update checker: GitHub's latest release, sha256 and the
+              release key's signature, install (UpdateConfig per app)
     testing   the fake AE-9 both apps' tests run against (tests only)
 """
 
-KIT_VERSION = "0.7.6"
+KIT_VERSION = "0.8.0"

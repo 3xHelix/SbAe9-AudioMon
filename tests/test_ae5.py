@@ -5,10 +5,10 @@ wired to its real PipeWire nodes (testing.ae5, from driver 0.15.0-rc1)."""
 
 import unittest
 
-import support      # settings, log and icons go to a temp folder from here on
-from sbae9kit.testing import ae5    # before setup(): it loads libasound (setup blocks commands)
+import support
 support.setup()
 from sbae9kit import testing  # noqa: E402
+from sbae9kit.testing import ae5  # noqa: E402
 from audiomon import core, monitor
 from test_ae9_monitor import MonitorTest, wait_until
 

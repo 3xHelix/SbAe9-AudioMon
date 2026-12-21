@@ -11,6 +11,7 @@ This is the only kit module that can change the card. Listen-only apps
 sbae9kit.ae9.
 """
 
+import collections
 import ctypes
 import ctypes.util
 import errno
@@ -94,6 +95,10 @@ snd_ctl_elem_value_set_enumerated = _sig("snd_ctl_elem_value_set_enumerated", No
 IEC958_SIZE = 176
 snd_ctl_elem_value_get_iec958 = _sig("snd_ctl_elem_value_get_iec958", None, _vp, ctypes.c_char_p)
 snd_ctl_elem_value_set_iec958 = _sig("snd_ctl_elem_value_set_iec958", None, _vp, ctypes.c_char_p)
+snd_ctl_elem_value_get_bytes = _sig("snd_ctl_elem_value_get_bytes", ctypes.c_void_p, _vp)
+snd_ctl_elem_value_set_byte = _sig("snd_ctl_elem_value_set_byte", None, _vp, ctypes.c_uint, ctypes.c_ubyte)
+snd_ctl_elem_tlv_read = _sig("snd_ctl_elem_tlv_read", ctypes.c_int, _vp, _vp,
+                             ctypes.POINTER(ctypes.c_uint), ctypes.c_uint)
 
 snd_ctl_event_malloc = _sig("snd_ctl_event_malloc", ctypes.c_int, _P)
 snd_ctl_event_free = _sig("snd_ctl_event_free", None, _vp)
@@ -115,6 +120,43 @@ class _PollFd(ctypes.Structure):
 snd_ctl_poll_descriptors = _sig("snd_ctl_poll_descriptors", ctypes.c_int, _vp, ctypes.POINTER(_PollFd), ctypes.c_uint)
 
 TYPE_BOOLEAN, TYPE_INTEGER, TYPE_ENUMERATED, TYPE_BYTES, TYPE_IEC958 = 1, 2, 3, 4, 5
+
+# A control's dB scale from its TLV (kit 0.7.7): the dB at its minimum, the dB
+# per step, and whether the minimum mutes. Value v is min_db + (v - min) * step_db.
+DbScale = collections.namedtuple("DbScale", "min_db step_db mute")
+TLV_CONTAINER, TLV_DB_SCALE, TLV_DB_MINMAX, TLV_DB_MINMAX_MUTE = 0, 1, 4, 5
+TLV_DB_SCALE_MUTE = 0x10000
+
+
+def _s32(word):
+    word &= 0xFFFFFFFF
+    return word - 0x100000000 if word & 0x80000000 else word
+
+
+def parse_db_tlv(words, cmin=0, cmax=0):
+    """A DbScale from TLV words (unsigned ints, as the kernel gives them), or
+    None: DB_SCALE, DB_MINMAX / DB_MINMAX_MUTE (needs the control's range
+    cmin..cmax), the first of those in a CONTAINER. DB_RANGE and DB_LINEAR
+    (several or curved scales) give None."""
+    words = list(words)
+    i = 0
+    while i + 2 <= len(words):
+        kind, size = words[i], words[i + 1]
+        body = words[i + 2:i + 2 + size // 4]
+        if kind == TLV_CONTAINER:
+            found = parse_db_tlv(body, cmin, cmax)
+            if found:
+                return found
+        elif kind == TLV_DB_SCALE and len(body) >= 2:
+            return DbScale(_s32(body[0]) / 100, (body[1] & 0xFFFF) / 100,
+                           bool(body[1] & TLV_DB_SCALE_MUTE))
+        elif kind in (TLV_DB_MINMAX, TLV_DB_MINMAX_MUTE) and len(body) >= 2:
+            lo, hi = _s32(body[0]) / 100, _s32(body[1]) / 100
+            steps = cmax - cmin
+            return DbScale(lo, (hi - lo) / steps if steps > 0 else 0.0,
+                           kind == TLV_DB_MINMAX_MUTE)
+        i += 2 + (size + 3) // 4
+    return None
 EVENT_MASK_VALUE, EVENT_MASK_INFO, EVENT_MASK_ADD = 1, 2, 4
 EVENT_MASK_REMOVE = 0xFFFFFFFF
 
@@ -445,12 +487,57 @@ class Mixer:
             self._fail(err, f"write {c.name}")
 
     @_open
+    def get_bytes(self, key):
+        """A bytes control's value (its count of bytes), kit 0.7.7."""
+        c = self._prep(key)
+        if c.type != TYPE_BYTES:
+            raise TypeError(f"{c.name}: get_bytes() reads bytes controls")
+        err = snd_ctl_elem_read(self._h, self._val)
+        if err < 0:
+            self._fail(err, f"read {c.name}")
+        return ctypes.string_at(snd_ctl_elem_value_get_bytes(self._val), c.count)
+
+    @_open
+    def set_bytes(self, key, data):
+        """Write a bytes control: `data`'s bytes from the first; any the data
+        doesn't reach keep their value. More than the control's count is an
+        error (ValueError), kit 0.7.7."""
+        c = self._prep(key)
+        if c.type != TYPE_BYTES:
+            raise TypeError(f"{c.name}: set_bytes() writes bytes controls")
+        data = bytes(data)
+        if len(data) > c.count:
+            raise ValueError(f"{c.name}: {len(data)} bytes, the control holds {c.count}")
+        err = snd_ctl_elem_read(self._h, self._val)
+        if err < 0:
+            self._fail(err, f"read {c.name}")
+        for i, b in enumerate(data):
+            snd_ctl_elem_value_set_byte(self._val, i, b)
+        err = snd_ctl_elem_write(self._h, self._val)
+        if err < 0:
+            self._fail(err, f"write {c.name}")
+
+    @_open
+    def db_scale(self, key):
+        """The control's DbScale (min_db, step_db, mute) from its TLV, or None
+        when it has none the kit reads (parse_db_tlv), kit 0.7.7."""
+        c = self._prep(key)
+        buf = (ctypes.c_uint * 64)()
+        err = snd_ctl_elem_tlv_read(self._h, self._id, buf, ctypes.sizeof(buf))
+        if err < 0:
+            if -err in _GONE and self._card_gone():
+                self._fail(err, f"read {c.name}'s dB scale")
+            return None                    # no TLV (ENXIO), or none readable
+        return parse_db_tlv(buf[:], c.min, c.max)
+
+    @_open
     def set(self, key, value):
         """Set every channel of a control. Enums accept index or item name."""
         c = self._prep(key)
         if c.type not in _SETTABLE:
             raise TypeError(f"{c.name}: set() writes booleans, integers and enums"
-                            + (", use set_iec958()" if c.type == TYPE_IEC958 else ""))
+                            + (", use set_iec958()" if c.type == TYPE_IEC958 else "")
+                            + (", use set_bytes()" if c.type == TYPE_BYTES else ""))
         snd_ctl_elem_read(self._h, self._val)
         if c.type == TYPE_ENUMERATED and isinstance(value, str):
             value = c.items.index(value)

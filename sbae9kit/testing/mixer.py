@@ -82,6 +82,7 @@ class FakeMixer:
         # values: {name: value} of the controls in .controls; extra_values:
         # {numid: value} of the others that share a name (see mixer.by_name)
         self.by_numid, self.values, self.extra_values = {}, {}, {}
+        self.db = {}             # {numid: DbScale}, from a spec's "db"
         specs = spec or load_controls(LIVE_CONTROLS if live else CONTROLS)
         for i, s in enumerate(specs):
             c = alsa.Control(numid=s.get("numid", i + 1), name=s["name"], type=s["type"],
@@ -91,6 +92,8 @@ class FakeMixer:
                              iface=s.get("iface", alsa.IFACE_MIXER), device=s.get("device", 0),
                              subdevice=s.get("subdevice", 0), index=s.get("index", 0))
             self.by_numid[c.numid] = c
+            if s.get("db"):                 # [min_db, step_db, mute]: db_scale() (kit 0.7.7)
+                self.db[c.numid] = alsa.DbScale(*s["db"])
         self.controls = alsa.by_name(self.by_numid.values())
         for s, c in zip(specs, self.by_numid.values()):
             if self.controls[c.name] is c:
@@ -165,7 +168,8 @@ class FakeMixer:
         name = c.name
         if c.type not in (alsa.TYPE_BOOLEAN, alsa.TYPE_INTEGER, alsa.TYPE_ENUMERATED):
             raise TypeError(f"{name}: set() writes booleans, integers and enums"
-                            + (", use set_iec958()" if c.type == alsa.TYPE_IEC958 else ""))
+                            + (", use set_iec958()" if c.type == alsa.TYPE_IEC958 else "")
+                            + (", use set_bytes()" if c.type == alsa.TYPE_BYTES else ""))
         if c.type == alsa.TYPE_ENUMERATED and isinstance(value, str):
             value = c.items.index(value)
         if c.type == alsa.TYPE_BOOLEAN:
@@ -199,6 +203,39 @@ class FakeMixer:
         else:
             self.extra_values[c.numid] = value
             self._event(c.numid, alsa.EVENT_MASK_VALUE)
+
+    def get_bytes(self, key):
+        """A bytes control's value, as the real get_bytes() (kit 0.7.7)."""
+        self._live()
+        c = self._control(key)
+        if c.type != alsa.TYPE_BYTES:
+            raise TypeError(f"{c.name}: get_bytes() reads bytes controls")
+        return bytes(self._value(c))
+
+    def set_bytes(self, key, data):
+        """As the real set_bytes(): the data's bytes from the first, the rest
+        kept; longer than the control is a ValueError. .writes logs
+        (name, bytes) as set_iec958 does (kit 0.7.7)."""
+        c = self._control(key)
+        self._writable(c)
+        if c.type != alsa.TYPE_BYTES:
+            raise TypeError(f"{c.name}: set_bytes() writes bytes controls")
+        data = bytes(data)
+        if len(data) > c.count:
+            raise ValueError(f"{c.name}: {len(data)} bytes, the control holds {c.count}")
+        self.writes.append((c.name, data))
+        value = list(data) + list(self._value(c))[len(data):]
+        if self.controls[c.name] is c:
+            self._store(c.name, value)
+        else:
+            self.extra_values[c.numid] = value
+            self._event(c.numid, alsa.EVENT_MASK_VALUE)
+
+    def db_scale(self, key):
+        """The control's DbScale (min_db, step_db, mute) or None, from its
+        spec's "db" (kit 0.7.7)."""
+        self._live()
+        return self.db.get(self._control(key).numid)
 
     def subscribe(self):
         self._live()

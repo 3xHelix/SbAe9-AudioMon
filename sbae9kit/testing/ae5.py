@@ -34,7 +34,9 @@ model's rate features.
 import json
 import os
 
-from .mixer import FakeMixer, load_controls
+# the fake mixer (and so sbae9kit.mixer, libasound) loads only for
+# FakeAe5Mixer / controls(): a listen-only app can use pw_objects() and
+# card_info() without it (kit 0.7.7)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIXTURES = os.path.join(HERE, "fixtures")
@@ -60,6 +62,7 @@ def _load(name):
 def controls(plus=True):
     """The control specs (FakeMixer's spec=). `plus`: Card Model reads
     "Sound BlasterX AE-5 Plus" (the snapshot's card), else "... AE-5"."""
+    from .mixer import load_controls
     specs = load_controls(CONTROLS)
     if not plus:
         for s in specs:
@@ -74,11 +77,20 @@ def card_info():
     return _load("ae5_card.json")
 
 
-class FakeAe5Mixer(FakeMixer):
-    """FakeMixer with the AE-5's controls (CONTROLS). `plus`: as controls()."""
+def __getattr__(name):
+    """FakeAe5Mixer, a FakeMixer subclass, made on first use (see above)."""
+    if name != "FakeAe5Mixer":
+        raise AttributeError(name)
+    from .mixer import FakeMixer
 
-    def __init__(self, idx=0, plus=True, **kw):
-        super().__init__(idx, spec=controls(plus), **kw)
+    class FakeAe5Mixer(FakeMixer):
+        """FakeMixer with the AE-5's controls (CONTROLS). `plus`: as controls()."""
+
+        def __init__(self, idx=0, plus=True, **kw):
+            super().__init__(idx, spec=controls(plus), **kw)
+
+    globals()["FakeAe5Mixer"] = FakeAe5Mixer
+    return FakeAe5Mixer
 
 
 def _card(objs, index, pci, plus):

@@ -43,6 +43,8 @@ Blaster AE-9. A debugging companion to
   driver that runs them binds them), and a card's short name follows the
   model ("AE-5 Plus"); the kit's mixer clears its value before each read
   and write (AudioMon never uses the mixer); ca0132 and AE-5 test fakes.
+- SbAe9-Kit 0.8.0: an update checker (`sbae9kit.updates`, from SbAe9-SBC)
+  that AudioMon doesn't use; the AE-5 test fakes load without the mixer.
 
 ## 0.5.3 (2026-12-16)
 

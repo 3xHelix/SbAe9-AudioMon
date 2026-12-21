@@ -145,7 +145,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 104
+  "value": 104,
+  "db": [
+   -90.0,
+   0.5,
+   false
+  ]
  },
  {
   "name": "Master Playback Switch",
@@ -299,7 +304,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 1
+  "value": 1,
+  "db": [
+   0.0,
+   10.0,
+   false
+  ]
  },
  {
   "name": "Capture Volume",
@@ -310,7 +320,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 62
+  "value": 62,
+  "db": [
+   -90.0,
+   1.0,
+   true
+  ]
  },
  {
   "name": "Headphone Virtualization Switch",
@@ -528,7 +543,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 12
+  "value": 12,
+  "db": [
+   -12.0,
+   1.0,
+   false
+  ]
  },
  {
   "name": "EQ 31Hz Volume",
@@ -539,7 +559,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 12
+  "value": 12,
+  "db": [
+   -12.0,
+   1.0,
+   false
+  ]
  },
  {
   "name": "EQ 62Hz Volume",
@@ -550,7 +575,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 12
+  "value": 12,
+  "db": [
+   -12.0,
+   1.0,
+   false
+  ]
  },
  {
   "name": "EQ 125Hz Volume",
@@ -561,7 +591,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 12
+  "value": 12,
+  "db": [
+   -12.0,
+   1.0,
+   false
+  ]
  },
  {
   "name": "EQ 250Hz Volume",
@@ -572,7 +607,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 12
+  "value": 12,
+  "db": [
+   -12.0,
+   1.0,
+   false
+  ]
  },
  {
   "name": "EQ 500Hz Volume",
@@ -583,7 +623,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 12
+  "value": 12,
+  "db": [
+   -12.0,
+   1.0,
+   false
+  ]
  },
  {
   "name": "EQ 1kHz Volume",
@@ -594,7 +639,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 12
+  "value": 12,
+  "db": [
+   -12.0,
+   1.0,
+   false
+  ]
  },
  {
   "name": "EQ 2kHz Volume",
@@ -605,7 +655,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 12
+  "value": 12,
+  "db": [
+   -12.0,
+   1.0,
+   false
+  ]
  },
  {
   "name": "EQ 4kHz Volume",
@@ -616,7 +671,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 12
+  "value": 12,
+  "db": [
+   -12.0,
+   1.0,
+   false
+  ]
  },
  {
   "name": "EQ 8kHz Volume",
@@ -627,7 +687,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 12
+  "value": 12,
+  "db": [
+   -12.0,
+   1.0,
+   false
+  ]
  },
  {
   "name": "EQ 16kHz Volume",
@@ -638,7 +703,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 12
+  "value": 12,
+  "db": [
+   -12.0,
+   1.0,
+   false
+  ]
  },
  {
   "name": "Scout Mode Switch",
@@ -693,7 +763,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 0
+  "value": 0,
+  "db": [
+   -12.0,
+   1.0,
+   false
+  ]
  },
  {
   "name": "Speaker Distance Front L",
@@ -715,7 +790,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 0
+  "value": 0,
+  "db": [
+   -12.0,
+   1.0,
+   false
+  ]
  },
  {
   "name": "Speaker Distance Front R",
@@ -737,7 +817,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 0
+  "value": 0,
+  "db": [
+   -12.0,
+   1.0,
+   false
+  ]
  },
  {
   "name": "Speaker Distance Center",
@@ -759,7 +844,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 0
+  "value": 0,
+  "db": [
+   -12.0,
+   1.0,
+   false
+  ]
  },
  {
   "name": "Speaker Distance Sub",
@@ -781,7 +871,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 0
+  "value": 0,
+  "db": [
+   -12.0,
+   1.0,
+   false
+  ]
  },
  {
   "name": "Speaker Distance Rear L",
@@ -803,7 +898,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 0
+  "value": 0,
+  "db": [
+   -12.0,
+   1.0,
+   false
+  ]
  },
  {
   "name": "Speaker Distance Rear R",
