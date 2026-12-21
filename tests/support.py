@@ -21,6 +21,11 @@ sys.path.insert(0, ROOT)
 
 from sbae9kit import testing  # noqa: E402
 
+# Settings, the debug log and icons go to a temp folder from the moment this
+# module is imported, so a test that imports the app before setup() can
+# never touch the real ones. setup() checks the app took it.
+_TMP = testing.isolate("sbae9-audiomon", offscreen=False)
+
 # The driver the kit's card snapshot was taken on (testing.card_info()), as
 # core.driver_info() writes it in the debug log
 _CARD = testing.card_info()
@@ -161,12 +166,17 @@ def setup(offscreen=True, time_scale=0.06, quiet=True):
         return
     _done = True
     global HW_PARAMS, OPTICAL_HW_PARAMS, MIC_HW_PARAMS, MODULE_PARAMS, SOUND_ROOT
-    tmp = testing.isolate("sbae9-audiomon", offscreen=offscreen)
+    tmp = _TMP
+    if offscreen:
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     SOUND_ROOT = os.path.join(tmp, "sound")
     testing.block_subprocesses()
     testing.TIME_SCALE = time_scale
 
     from audiomon import capture, core, driverstate, eventlog, monitor, pipewire
+    for path in (core.CONFIG_PATH, core.LOG_PATH):
+        if not path.startswith(tmp):
+            raise RuntimeError(f"the app's {path} isn't in the test folder: import it after support")
     REAL.setdefault("ControlWatcher", driverstate.ControlWatcher)
     driverstate.ControlWatcher = FakeControls
     HW_PARAMS = driverstate.HW_PARAMS = os.path.join(tmp, "hw_params")

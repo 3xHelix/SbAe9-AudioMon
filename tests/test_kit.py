@@ -6,6 +6,7 @@ Change the kit in ~/Projects/SbAe9-Kit and copy it here with its
 tools/sync_kit.py, never by editing sbae9kit/ in this repo.
 """
 
+import ast
 import glob
 import os
 import re
@@ -21,6 +22,53 @@ import sbae9kit  # noqa: E402
 from sbae9kit import vendor  # noqa: E402
 
 
+def _imports(path, package):
+    """The sbae9kit modules a source file imports (absolute or relative)."""
+    with open(path) as f:
+        tree = ast.parse(f.read())
+    out = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            out |= {a.name for a in node.names if a.name.startswith("sbae9kit")}
+        elif isinstance(node, ast.ImportFrom):
+            base = node.module or ""
+            if node.level:
+                parts = package.split(".")[: len(package.split(".")) - node.level + 1]
+                base = ".".join(parts + ([base] if base else []))
+            if base.startswith("sbae9kit"):
+                out.add(base)
+                out |= {f"{base}.{a.name}" for a in node.names}
+    return out
+
+
+def _source(module):
+    """The kit module's file, or None if the name isn't a module (a function)."""
+    rel = os.path.join(support.ROOT, *module.split("."))
+    for path in (rel + ".py", os.path.join(rel, "__init__.py")):
+        if os.path.exists(path):
+            return path
+    return None
+
+
+def kit_modules_reached():
+    """Every sbae9kit module the app's own modules import, directly or not."""
+    todo = set()
+    for path in glob.glob(os.path.join(support.ROOT, "audiomon", "*.py")):
+        todo |= _imports(path, "audiomon")
+    seen = set()
+    while todo:
+        m = todo.pop()
+        path = _source(m)
+        if m in seen or path is None:
+            continue
+        seen.add(m)
+        package = m if path.endswith("__init__.py") else m.rpartition(".")[0]
+        todo |= _imports(path, package)
+        if "." in m:
+            todo.add(m.rpartition(".")[0])          # a submodule runs its package's __init__
+    return seen
+
+
 class KitTest(unittest.TestCase):
     def test_vendored_kit_is_unchanged(self):
         self.assertEqual(vendor.verify(), [])
@@ -31,10 +79,13 @@ class KitTest(unittest.TestCase):
 
 class ListenOnly(unittest.TestCase):
     def test_the_app_never_imports_the_mixer(self):
-        import audiomon.__main__  # noqa: F401  (pulls in every module of the app)
-        from audiomon import window  # noqa: F401
-        loaded = [m for m in sys.modules if m.startswith("sbae9kit.") and "mixer" in m]
-        self.assertEqual(loaded, [], "AudioMon is listen-only: it must not load the ALSA mixer")
+        """Every kit module the app reaches, following imports through the
+        kit's source (tests may load the kit's mixer fakes in this process,
+        so sys.modules can't tell)."""
+        reached = kit_modules_reached()
+        self.assertIn("sbae9kit.ae9", reached)                  # the walk works
+        bad = sorted(m for m in reached if "mixer" in m or m.startswith("sbae9kit.testing"))
+        self.assertEqual(bad, [], "AudioMon is listen-only: it must not load the ALSA mixer")
 
     def test_no_module_mentions_it(self):
         for path in glob.glob(os.path.join(support.ROOT, "audiomon", "*.py")):
