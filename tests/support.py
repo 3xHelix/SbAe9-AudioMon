@@ -37,6 +37,7 @@ SOUND_ROOT = None   # the fake /sys/class/sound + /proc/asound card detection re
 CONTROLS = None     # the fake ControlWatcher of the window made last
 HW_PARAMS = None    # the fake /proc/asound/AE9/pcm0p/sub0/hw_params
 _done = False
+_poisoned = None    # the guard's message once it tripped: every later setup() refuses too
 
 REAL = {}   # the real classes, before the fakes replace them
 
@@ -161,10 +162,11 @@ def setup(offscreen=True, time_scale=0.06, quiet=True):
     """Install the fakes. time_scale 0.06 turns PipeWire's 5 s idle -> suspend
     into 0.3 s; the app's What U Hear grace and SILENT wait shrink to match.
     Runs once per process (every test module calls it)."""
-    global _done
+    global _done, _poisoned
+    if _poisoned:
+        raise RuntimeError(_poisoned)
     if _done:
         return
-    _done = True
     global HW_PARAMS, OPTICAL_HW_PARAMS, MIC_HW_PARAMS, MODULE_PARAMS, SOUND_ROOT
     tmp = _TMP
     if offscreen:
@@ -176,7 +178,9 @@ def setup(offscreen=True, time_scale=0.06, quiet=True):
     from audiomon import capture, core, driverstate, eventlog, monitor, pipewire
     for path in (core.CONFIG_PATH, core.LOG_PATH):
         if not path.startswith(tmp):
-            raise RuntimeError(f"the app's {path} isn't in the test folder: import it after support")
+            _poisoned = f"the app's {path} isn't in the test folder: import it after support"
+            raise RuntimeError(_poisoned)
+    _done = True
     REAL.setdefault("ControlWatcher", driverstate.ControlWatcher)
     driverstate.ControlWatcher = FakeControls
     HW_PARAMS = driverstate.HW_PARAMS = os.path.join(tmp, "hw_params")

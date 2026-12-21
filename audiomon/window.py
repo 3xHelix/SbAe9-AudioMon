@@ -299,7 +299,9 @@ class AppTitleBar(frame.TitleBar):
 def card_texts():
     """Every card-named text in the window, for the card found (core.card()):
     {name: text}. MainWindow.show_card_name() puts them in place."""
-    short, cid = core.card_short(), core.card_id()
+    card, short = core.card(), core.card_short()
+    dev = f"hw:{card.id},0" if card else "the card's hw:…,0"
+    why = ("native DSD, bit-perfect mpd" if card is None or card.has("dsd") else "bit-perfect mpd")
     taps = [k for k, _, _, _ in monitor.card_taps(core.card())]
     names = [monitor.SHORT_NAMES[k] for k in taps if k in ("wuh", "mic", "optical", "rear_rca")]
     inputs = " / ".join(names)
@@ -318,13 +320,13 @@ def card_texts():
         "idle": f"Let the {short} idle",
         "idle_hint": f"Meters never keep the card awake. {passive} passive, and {inputs} are only wired "
                      f"while the {short} sink is running. Off: everything stays wired and the {short} never "
-                     f"suspends. Keep it on if a player opens hw:{cid},0 directly (native DSD, bit-perfect "
-                     "mpd): with it off PipeWire holds that device and the player can't open it.",
+                     f"suspends. Keep it on if a player opens {dev} directly ({why}): with it off PipeWire "
+                     "holds that device and the player can't open it.",
         "capture_hint": f"Comparison mode: keep {inputs} wired while the card idles (their capture converters "
                         "and DMA stay running). The sink can still suspend.",
         "q_auto": f"Auto-wire {short} (Settings → Monitoring)",
-        "q_idle": f"Let the {short} idle (Settings → Monitoring). Keep it on if a player opens hw:{cid},0 "
-                  "directly (native DSD, bit-perfect mpd).",
+        "q_idle": f"Let the {short} idle (Settings → Monitoring). Keep it on if a player opens {dev} "
+                  f"directly ({why}).",
     }
 
 

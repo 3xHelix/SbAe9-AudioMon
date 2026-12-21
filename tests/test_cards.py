@@ -71,6 +71,13 @@ class Detection(unittest.TestCase):
         support.sound_tree()
         self.assertIsNone(core.card())
         self.assertEqual(core.cards_label(), "No card found")
+        from audiomon import window
+        for name, text in window.card_texts().items():
+            self.assertNotIn("AE-9", text, name)
+            self.assertNotIn("AE9", text, name)
+        for key in ALL:
+            self.assertNotIn("AE-9", monitor.details(key), key)
+            self.assertNotIn("AE9", monitor.details(key), key)
         self.assertEqual(list(self.taps()), ALL)
         self.assertEqual(core.card_id(), "AE9")
 
@@ -98,7 +105,7 @@ class Tooltips(unittest.TestCase):
         support.sound_tree(testing.AE9_CARD)
         for key in monitor.DETAILS:
             self.assertEqual(monitor.details(key, core.card()), monitor.DETAILS[key])
-            self.assertEqual(monitor.details(key), monitor.DETAILS[key])     # no card: as before
+            self.assertNotIn("AE-9", monitor.details(key))     # no card: names no model (0.5.4)
 
     def test_ae7(self):
         support.sound_tree(testing.AE7_CARD)
@@ -245,6 +252,8 @@ class CardsChangeWhileRunning(MonitorTest):
         self.assertEqual(self.win.logo_lbl.text(), "AE-7")
         self.assertEqual(self.win.side_caption.text(), "AE-7 Monitoring")
         self.assertIn("Cards changed (now: AE-7 (card 0)); rebuilding meters", self.log_text())
+        self.assertIn("SbAe9-AudioMon AE-9 mode stopped", self.log_text())    # the view that stopped
+        self.assertNotIn("AE-7 mode stopped", self.log_text())
 
     def test_renumbered_cards_refresh_the_card_filter(self):
         """Two cards, renumbered: the view must not keep the old card's number."""

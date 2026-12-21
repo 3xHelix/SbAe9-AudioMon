@@ -32,10 +32,13 @@ Blaster AE-9. A debugging companion to
 
 - The tests' settings, debug log and icons go to a temp folder as soon as
   `tests/support.py` is imported, and `setup()` stops if the app's paths
-  aren't in it. Before, a test module that imported the app before
-  `setup()` and ran first could write the real config.
+  aren't in it, nor does any later `setup()` in the same run. Before, a
+  test module that imported the app before `setup()` and ran first could
+  write the real config.
 - The listen-only check follows the app's imports through the kit's source,
-  so tests that load the kit's mixer fakes can't hide or fake a failure.
+  so tests that load the kit's mixer fakes can't hide or fake a failure. It
+  also fails on the kit's update checker (AudioMon makes no network
+  requests) and on dynamic imports of the kit.
 
 ### Changed (kit)
 

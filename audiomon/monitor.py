@@ -169,24 +169,28 @@ DETAILS_AE7 = {
 # Where an AE-5 / AE-5 Plus differs (driver 0.15.0, opt-in: optical out on PCM
 # 4; no head unit, optical in or rear RCA in).
 DETAILS_AE5 = {
-    "monitor": "What PipeWire sends to the AE-5's main output (hw:AE5,0).",
-    "optical_out": "What PipeWire sends to the separate optical output (hw:AE5,4: "
+    "monitor": "What PipeWire sends to the {short}'s main output (hw:{id},0).",
+    "optical_out": "What PipeWire sends to the separate optical output (hw:{id},4: "
                    "alsa_output.pci-….optical_out, \"AE-5 Optical Out\"). Its own stream, 44.1-96 kHz, "
                    "stereo, no SBX or EQ. While nothing plays to it, the optical jack carries the DSP's mix "
                    "after the volume (Optical Out Mirror on) or stays silent (mirror off). Either way this "
                    "meter reads silence.",
-    "mic": "The AE-5's mic / line-in jack (alsa_input.pci-…analog-stereo).",
+    "mic": "The {short}'s mic / line-in jack (alsa_input.pci-…analog-stereo).",
 }
 
 
 def details(key, card=None):
-    """The hover text for a meter, for `card` (an sbae9kit Card; None: the AE-9's)."""
-    if card is None or card.key == "ae9":
+    """The hover text for a meter, for `card` (an sbae9kit Card; None: no card
+    found, the AE-9's text without its name)."""
+    if card is None:
+        return (DETAILS[key].replace("hw:AE9,", "hw:…,").replace("the AE-9", "the card")
+                .replace("AE-9", core.NO_CARD))
+    if card.key == "ae9":
         return DETAILS[key]
     if card.key == "ae7" and key in DETAILS_AE7:
         return DETAILS_AE7[key]
     if card.key == "ae5" and key in DETAILS_AE5:
-        return DETAILS_AE5[key]
+        return DETAILS_AE5[key].format(short=card.short, id=card.id)
     return DETAILS[key].replace("hw:AE9,", f"hw:{card.id},").replace("AE-9", card.short)
 
 
@@ -358,6 +362,7 @@ class AE9View(QWidget):
         self.fixed = {}
         self.card_sig = core.card_signature()     # first: a redetect in between costs a rebuild, not a stale view
         self.card = core.card()
+        self.short = self.card.short if self.card else core.NO_CARD
         self.taps = card_taps(self.card)
         self.dsp_rates = (self.card and self.card.model.features.get("dsp_rates")) or (48000, 96000)
         # Direct Mode's most channels (the AE-7: stereo); None: any the stream has
@@ -417,7 +422,7 @@ class AE9View(QWidget):
         layout.addWidget(self.logview)
         self.log.add_view(self.logview)
 
-        self.log(f"SbAe9-AudioMon {__version__} {core.card_short()} mode started (let the {core.card_short()} idle: "
+        self.log(f"SbAe9-AudioMon {__version__} {self.short} mode started (let the {self.short} idle: "
                  f"{'on' if self.let_idle else 'off'}, always capture inputs: "
                  f"{'on' if self.always_capture else 'off'}) | {core.driver_info()}")
         waiting = ae9.ae7_waiting() if self.card is None else None
@@ -938,7 +943,7 @@ class AE9View(QWidget):
             self.log(f"GATED #{self.gated.count} still active at exit")
         self.controls.stop()
         self.linker.stop()
-        self.log(f"SbAe9-AudioMon {core.card_short()} mode stopped")
+        self.log(f"SbAe9-AudioMon {self.short} mode stopped")     # this view's card, not a new one
         self.log.remove_view(self.logview)
         self.graph.stop()
         for p in self.fixed.values():

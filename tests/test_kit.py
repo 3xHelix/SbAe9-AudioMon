@@ -53,8 +53,9 @@ def _source(module):
 def kit_modules_reached():
     """Every sbae9kit module the app's own modules import, directly or not."""
     todo = set()
-    for path in glob.glob(os.path.join(support.ROOT, "audiomon", "*.py")):
-        todo |= _imports(path, "audiomon")
+    for path in glob.glob(os.path.join(support.ROOT, "audiomon", "**", "*.py"), recursive=True):
+        rel = os.path.relpath(os.path.dirname(path), support.ROOT)
+        todo |= _imports(path, rel.replace(os.sep, "."))
     seen = set()
     while todo:
         m = todo.pop()
@@ -86,12 +87,15 @@ class ListenOnly(unittest.TestCase):
         self.assertIn("sbae9kit.ae9", reached)                  # the walk works
         bad = sorted(m for m in reached if "mixer" in m or m.startswith("sbae9kit.testing"))
         self.assertEqual(bad, [], "AudioMon is listen-only: it must not load the ALSA mixer")
+        self.assertNotIn("sbae9kit.updates", reached, "AudioMon makes no network requests")
 
     def test_no_module_mentions_it(self):
-        for path in glob.glob(os.path.join(support.ROOT, "audiomon", "*.py")):
+        for path in glob.glob(os.path.join(support.ROOT, "audiomon", "**", "*.py"), recursive=True):
             with open(path) as f:
                 src = f.read()
             self.assertIsNone(re.search(r"import\s+.*\bmixer\b|from\s+\S*mixer\b", src), path)
+            # a dynamic import the walker can't follow
+            self.assertIsNone(re.search(r"(import_module|__import__)\s*\(\s*[\"']sbae9kit", src), path)
 
 
 if __name__ == "__main__":

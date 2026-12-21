@@ -44,6 +44,8 @@ class Detection(unittest.TestCase):
         support.sound_tree(testing.AE5_PLUS_CARD)
         card = core.card()
         self.assertIn("hw:AE5,4", monitor.details("optical_out", card))
+        self.assertIn("the AE-5 Plus's main output (hw:AE5,0)", monitor.details("monitor", card))
+        self.assertIn("The AE-5 Plus's mic", monitor.details("mic", card))
         for key in AE5_TAPS:
             self.assertNotIn("AE-9", monitor.details(key, card), key)
 
@@ -75,6 +77,7 @@ class OnAnAE5Plus(MonitorTest):
         self.assertEqual(w.logo_lbl.text(), "AE-5 Plus")
         self.assertEqual(s.auto_cb.text(), "Auto-wire AE-5 Plus")
         self.assertIn("hw:AE5,0", s.idle_cb.hint_lbl.text())
+        self.assertNotIn("DSD", s.idle_cb.hint_lbl.text())      # the AE-5 has none
         for t in (s.auto_cb.hint_lbl.text(), s.idle_cb.hint_lbl.text(), s.capture_cb.hint_lbl.text(),
                   w.q_auto.toolTip(), w.q_idle.toolTip(), w.monitor.off_lbl.text(), w.windowTitle()):
             self.assertNotIn("AE-9", t)
