@@ -20,4 +20,4 @@ pass them in.
     testing   the fake AE-9 both apps' tests run against (tests only)
 """
 
-KIT_VERSION = "0.8.1"
+KIT_VERSION = "0.8.2"

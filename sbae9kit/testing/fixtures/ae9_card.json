@@ -1,9 +1,10 @@
 {
- "version": "0.14.1",
- "srcversion": "B0AD998A2A73ED887268B5E",
+ "version": "0.14.2",
+ "srcversion": "4796E606C80F859F42EFFB4",
  "params": {
   "acm_heartbeat_ms": "500",
   "ae7": "0",
+  "ae7_dsd": "N",
   "bus_reset": "-1",
   "cap_bits": "24",
   "dac_start_skip": "Y",
@@ -20,7 +21,7 @@
   "pcm_rates": "2",
   "posted_flush": "-1",
   "ring_order": "-1",
-  "spdif_out": "N",
+  "spdif_out": "Y",
   "surround": "1",
   "surround_ports": "80,81,96,97",
   "verb_log": "0"

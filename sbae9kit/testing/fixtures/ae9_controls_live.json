@@ -1,5 +1,17 @@
 [
  {
+  "name": "Playback Channel Map",
+  "type": 2,
+  "count": 6,
+  "min": 0,
+  "max": 36,
+  "items": [],
+  "writable": false,
+  "inactive": false,
+  "value": 0,
+  "iface": 3
+ },
+ {
   "name": "PCM Bit Depth",
   "type": 3,
   "count": 1,
@@ -36,7 +48,7 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": false
+  "value": true
  },
  {
   "name": "Optical Out Mirror Switch",
@@ -205,7 +217,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 182
+  "value": 182,
+  "db": [
+   -127.0,
+   0.5,
+   false
+  ]
  },
  {
   "name": "Master Playback Switch",
@@ -238,7 +255,7 @@
   "items": [],
   "writable": false,
   "inactive": false,
-  "value": true
+  "value": false
  },
  {
   "name": "Head Unit 3.5mm Mic Plugged",
@@ -249,7 +266,7 @@
   "items": [],
   "writable": false,
   "inactive": false,
-  "value": false
+  "value": true
  },
  {
   "name": "Head Unit Phantom Power",
@@ -271,7 +288,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 1
+  "value": 1,
+  "db": [
+   0.0,
+   10.0,
+   false
+  ]
  },
  {
   "name": "Capture Volume",
@@ -282,7 +304,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 99
+  "value": 99,
+  "db": [
+   -90.0,
+   1.0,
+   true
+  ]
  },
  {
   "name": "DAC Filter",
@@ -334,7 +361,7 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": true
+  "value": false
  },
  {
   "name": "Speaker Config",
@@ -351,7 +378,7 @@
   ],
   "writable": true,
   "inactive": false,
-  "value": 0
+  "value": 1
  },
  {
   "name": "FX Surround Switch",
@@ -361,7 +388,7 @@
   "max": 1,
   "items": [],
   "writable": true,
-  "inactive": false,
+  "inactive": true,
   "value": true
  },
  {
@@ -372,8 +399,8 @@
   "max": 100,
   "items": [],
   "writable": true,
-  "inactive": false,
-  "value": 25
+  "inactive": true,
+  "value": 67
  },
  {
   "name": "FX Dialog Plus Switch",
@@ -383,7 +410,7 @@
   "max": 1,
   "items": [],
   "writable": true,
-  "inactive": false,
+  "inactive": true,
   "value": false
  },
  {
@@ -394,7 +421,7 @@
   "max": 100,
   "items": [],
   "writable": true,
-  "inactive": false,
+  "inactive": true,
   "value": 50
  },
  {
@@ -405,8 +432,8 @@
   "max": 1,
   "items": [],
   "writable": true,
-  "inactive": false,
-  "value": false
+  "inactive": true,
+  "value": true
  },
  {
   "name": "FX Smart Volume Volume",
@@ -416,8 +443,8 @@
   "max": 100,
   "items": [],
   "writable": true,
-  "inactive": false,
-  "value": 50
+  "inactive": true,
+  "value": 74
  },
  {
   "name": "FX Crystalizer Switch",
@@ -427,7 +454,7 @@
   "max": 1,
   "items": [],
   "writable": true,
-  "inactive": false,
+  "inactive": true,
   "value": true
  },
  {
@@ -438,8 +465,8 @@
   "max": 100,
   "items": [],
   "writable": true,
-  "inactive": false,
-  "value": 75
+  "inactive": true,
+  "value": 65
  },
  {
   "name": "FX Bass Switch",
@@ -449,8 +476,8 @@
   "max": 1,
   "items": [],
   "writable": true,
-  "inactive": false,
-  "value": true
+  "inactive": true,
+  "value": false
  },
  {
   "name": "FX Bass Volume",
@@ -460,8 +487,8 @@
   "max": 100,
   "items": [],
   "writable": true,
-  "inactive": false,
-  "value": 20
+  "inactive": true,
+  "value": 50
  },
  {
   "name": "FX Smart Volume Mode",
@@ -475,7 +502,7 @@
    "Night"
   ],
   "writable": true,
-  "inactive": false,
+  "inactive": true,
   "value": 0
  },
  {
@@ -487,7 +514,7 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": true
+  "value": false
  },
  {
   "name": "EQ Preset",
@@ -519,7 +546,7 @@
   ],
   "writable": true,
   "inactive": false,
-  "value": 5
+  "value": 6
  },
  {
   "name": "EQ Pre-gain Volume",
@@ -530,7 +557,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 14
+  "value": 12,
+  "db": [
+   -12.0,
+   1.0,
+   false
+  ]
  },
  {
   "name": "EQ 31Hz Volume",
@@ -541,7 +573,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 15
+  "value": 12,
+  "db": [
+   -12.0,
+   1.0,
+   false
+  ]
  },
  {
   "name": "EQ 62Hz Volume",
@@ -552,7 +589,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 14
+  "value": 12,
+  "db": [
+   -12.0,
+   1.0,
+   false
+  ]
  },
  {
   "name": "EQ 125Hz Volume",
@@ -563,7 +605,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 13
+  "value": 12,
+  "db": [
+   -12.0,
+   1.0,
+   false
+  ]
  },
  {
   "name": "EQ 250Hz Volume",
@@ -574,7 +621,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 15
+  "value": 12,
+  "db": [
+   -12.0,
+   1.0,
+   false
+  ]
  },
  {
   "name": "EQ 500Hz Volume",
@@ -585,7 +637,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 13
+  "value": 12,
+  "db": [
+   -12.0,
+   1.0,
+   false
+  ]
  },
  {
   "name": "EQ 1kHz Volume",
@@ -596,7 +653,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 15
+  "value": 12,
+  "db": [
+   -12.0,
+   1.0,
+   false
+  ]
  },
  {
   "name": "EQ 2kHz Volume",
@@ -607,7 +669,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 14
+  "value": 12,
+  "db": [
+   -12.0,
+   1.0,
+   false
+  ]
  },
  {
   "name": "EQ 4kHz Volume",
@@ -618,7 +685,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 13
+  "value": 12,
+  "db": [
+   -12.0,
+   1.0,
+   false
+  ]
  },
  {
   "name": "EQ 8kHz Volume",
@@ -629,7 +701,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 15
+  "value": 12,
+  "db": [
+   -12.0,
+   1.0,
+   false
+  ]
  },
  {
   "name": "EQ 16kHz Volume",
@@ -640,7 +717,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 16
+  "value": 12,
+  "db": [
+   -12.0,
+   1.0,
+   false
+  ]
  },
  {
   "name": "Scout Mode Switch",
@@ -650,7 +732,7 @@
   "max": 1,
   "items": [],
   "writable": true,
-  "inactive": false,
+  "inactive": true,
   "value": false
  },
  {
@@ -695,7 +777,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 0
+  "value": 0,
+  "db": [
+   -12.0,
+   1.0,
+   false
+  ]
  },
  {
   "name": "Speaker Distance Front L",
@@ -717,7 +804,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 0
+  "value": 0,
+  "db": [
+   -12.0,
+   1.0,
+   false
+  ]
  },
  {
   "name": "Speaker Distance Front R",
@@ -739,7 +831,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 0
+  "value": 0,
+  "db": [
+   -12.0,
+   1.0,
+   false
+  ]
  },
  {
   "name": "Speaker Distance Center",
@@ -761,7 +858,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 0
+  "value": 0,
+  "db": [
+   -12.0,
+   1.0,
+   false
+  ]
  },
  {
   "name": "Speaker Distance Sub",
@@ -783,7 +885,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 0
+  "value": 0,
+  "db": [
+   -12.0,
+   1.0,
+   false
+  ]
  },
  {
   "name": "Speaker Distance Rear L",
@@ -805,7 +912,12 @@
   "items": [],
   "writable": true,
   "inactive": false,
-  "value": 0
+  "value": 0,
+  "db": [
+   -12.0,
+   1.0,
+   false
+  ]
  },
  {
   "name": "Speaker Distance Rear R",
@@ -1000,18 +1112,5 @@
   "inactive": false,
   "value": 0,
   "iface": 0
- },
- {
-  "name": "Playback Channel Map",
-  "type": 2,
-  "count": 6,
-  "min": 0,
-  "max": 36,
-  "items": [],
-  "writable": false,
-  "inactive": false,
-  "value": 3,
-  "iface": 3,
-  "device": 0
  }
 ]

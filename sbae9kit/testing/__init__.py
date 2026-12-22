@@ -289,8 +289,10 @@ def card_info():
         return json.load(f)
 
 
-DRIVER_VERSION = "0.14.1"   # the driver the live fixtures (LIVE_*) match
-# Taken on 0.13.1 and checked against 0.14.1 (2026-12-15): the same
+DRIVER_VERSION = "0.14.2"   # the driver the live fixtures (LIVE_*) match
+# Re-snapshotted on the released 0.14.2 (kit 0.8.2, 2026-12-21), with the
+# card's dB scales. Before that: taken on 0.13.1 and checked against 0.14.1
+# (2026-12-15): the same
 # controls, types, ranges and items; only the card's state differed. Kit
 # 0.4.9 added the second Playback Channel Map (device 0) from 0.14.1. The
 # fake's EQ rule follows 0.14.0 on (FakeMixer eq_alone).
