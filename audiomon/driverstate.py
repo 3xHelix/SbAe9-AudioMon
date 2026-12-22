@@ -111,6 +111,9 @@ def reload_paths():
 # optical PCM's S32_LE is 24-bit there; passthrough (AC-3 / DTS) runs as S16_LE.
 WIRE_BITS = {"S16LE": 16, "S24LE": 24, "S243LE": 24, "S32LE": 24}
 
+# Native DSD sample formats: the one-bit samples a frame holds per channel
+DSD_BITS = {"DSD_U8": 8, "DSD_U16_LE": 16, "DSD_U16_BE": 16, "DSD_U32_LE": 32, "DSD_U32_BE": 32}
+
 _EVENT = re.compile(r"event (\w+): numid=(\d+),iface=\w+,name='(.*)'")
 _ITEM = re.compile(r"; Item #(\d+) '(.*)'")
 _VALUES = re.compile(r"^\s*: values=(.*)$", re.M)
@@ -274,17 +277,20 @@ def read_field(path, field):
     return m.group(1) if m else None
 
 
-def read_hw_params(path=None):
-    """The open playback stream as 'S32_LE, 2 ch, 48000 Hz, period 1024,
-    buffer 4096', or None while it's closed (or the card is gone)."""
+def read_stream(path=None):
+    """The open playback PCM's hw_params fields ({"format": "S32_LE",
+    "rate": "48000", ...}), or None while it's closed (or the card is gone)."""
     try:
         with open(path or hw_params_path()) as f:
             text = f.read()
     except OSError:
         return None
     fields = dict(re.findall(r"^(\w+): (\S+)", text, re.M))
-    if "format" not in fields:
-        return None
+    return fields if "format" in fields else None
+
+
+def summary(fields):
+    """'S32_LE, 2 ch, 48000 Hz, period 1024, buffer 4096' for read_stream()'s fields."""
     parts = [fields["format"]]
     if "channels" in fields:
         parts.append(f"{fields['channels']} ch")
@@ -294,6 +300,36 @@ def read_hw_params(path=None):
         if key in fields:
             parts.append(f"{word} {fields[key]}")
     return ", ".join(parts)
+
+
+def read_hw_params(path=None):
+    """The open playback stream as 'S32_LE, 2 ch, 48000 Hz, period 1024,
+    buffer 4096', or None while it's closed (or the card is gone)."""
+    fields = read_stream(path)
+    return summary(fields) if fields else None
+
+
+def dsd_name(fields):
+    """"DSD64", "DSD128"... for a native DSD stream's hw_params fields, "DSD"
+    when the rate is odd, None for PCM. hw_params counts frames: a DSD frame
+    holds 8, 16 or 32 one-bit samples per channel, so the DSD rate is the
+    frame rate times those bits (DSD_U32_BE at 88200 Hz = 2.8224 MHz = DSD64)."""
+    bits = DSD_BITS.get(str((fields or {}).get("format", "")).upper())
+    if not bits:
+        return None
+    try:
+        n = int(fields["rate"]) * bits / 44100
+    except (KeyError, ValueError):
+        return "DSD"
+    return f"DSD{round(n)}" if n >= 32 and abs(n - round(n)) < 0.01 else "DSD"
+
+
+def direct_stream(fields):
+    """(label, detail) for a stream another app opened on the card directly,
+    outside PipeWire: ("Native DSD64", "DSD_U32_BE, 2 ch, 88200 Hz, ...") or
+    ("Direct playback", "S32_LE, 2 ch, 192000 Hz, ...")."""
+    dsd = dsd_name(fields)
+    return (f"Native {dsd}" if dsd else "Direct playback"), summary(fields)
 
 
 # Let go of the card, shared by every ControlWatcher: a view rebuild (a setting,

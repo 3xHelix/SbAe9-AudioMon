@@ -5,6 +5,24 @@ Blaster AE-9. A debugging companion to
 [SbAe9-Drv](https://github.com/3xHelix/SbAe9-Drv) and
 [SbAe9-SBC](https://github.com/3xHelix/SbAe9-SBC).
 
+## 0.5.6 (unreleased)
+
+### Added
+
+- The status line names playback outside PipeWire: while the sink is
+  suspended and a player has opened the card's `hw:…,0` itself (mpd,
+  Cantata), it reads "Native DSD64" for a native DSD stream (the AE-9, and
+  the AE-7 with `ae7_dsd=1`) or "Direct playback" for PCM, with the format
+  in its tooltip. The Output meter reads "not metered", and the log notes
+  when it starts and ends. Read from the stream's settings in
+  `/proc/asound` only (DSD by its format, never by the rate: 88.2 kHz PCM
+  has the same), and not while AudioMon has let go of the card.
+
+### Changed (kit)
+
+- SbAe9-Kit 0.8.2: the live AE-9 test fake is snapshotted on driver 0.14.2,
+  with the card's real dB scales. Only the kit's test fakes change.
+
 ## 0.5.5 (2026-12-21)
 
 ### Changed

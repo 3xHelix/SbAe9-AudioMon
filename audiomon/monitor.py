@@ -347,6 +347,7 @@ class AE9View(QWidget):
         self.first_since = None
         self.stopped = False
         self.stream_format = None   # the open playback stream, from hw_params
+        self.direct = None          # (label, detail): an app playing on the card outside PipeWire
         self.settle = {}            # "both" / "onesided" -> (until, why)
         self.next_hw_check = 0.0
 
@@ -656,6 +657,9 @@ class AE9View(QWidget):
 
         if self.sink_state != "running":
             self.stream_format = None
+            if now >= self.next_hw_check:
+                self.next_hw_check = now + HW_PARAMS_EVERY
+                self._watch_direct(now)
         elif now >= self.next_hw_check:
             self.next_hw_check = now + HW_PARAMS_EVERY
             fmt = driverstate.read_hw_params()
@@ -667,6 +671,26 @@ class AE9View(QWidget):
                 else:
                     self.log(f"{core.card_short()} stream: {fmt}")
                 self.stream_format = fmt
+
+    def _watch_direct(self, now):
+        """With the sink suspended (or gone), an open playback PCM is another
+        app's: a player on hw:<card>,0 outside PipeWire, maybe native DSD
+        (driver 0.14.2: the AE-9, and the AE-7 with ae7_dsd=1). Shown and
+        logged, never metered. While PipeWire's sink is idle it may still hold
+        the PCM, so that isn't counted."""
+        fields = None
+        if self.sink_state != "idle" and not driverstate.LET_GO:
+            fields = driverstate.read_stream()
+        direct = driverstate.direct_stream(fields) if fields else None
+        if direct == self.direct:
+            return
+        short = core.card_short()
+        if direct:
+            self.log(f"{short} playing outside PipeWire: {direct[0]} ({direct[1]}), not metered")
+        else:
+            self.log(f"{short}: playback outside PipeWire ended ({self.direct[0]})")
+        self.direct = direct
+        self.win.set_direct(direct)
 
     def _health_changed(self, vals):
         """Log the Driver Health counters (driver 0.12.11+) at the start, then
@@ -821,6 +845,8 @@ class AE9View(QWidget):
                 no_switch = "on" if self.card is None or self.card.key == "ae9" else "off"
                 mirror = self.driver_state.get("Optical Out Mirror Switch", no_switch)
                 panel.note = "idle: jack carries Output" if mirror == "on" else "idle: silent"
+            elif key == "monitor" and self.direct and not sink_running:
+                panel.note = f"{self.direct[0]} outside PipeWire: not metered"
             elif hold_off:
                 panel.note = f"unwired ({core.card_short()} idle)"
             else:

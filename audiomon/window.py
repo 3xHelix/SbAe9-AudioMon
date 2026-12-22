@@ -60,6 +60,7 @@ class MonitorPage(Page):
             self.view.deleteLater()
             self.view = None
             self.win.reset_dropouts()
+            self.win.set_direct(None)     # the new view looks again
         self.win.show_card_name()
         on = self.win.cfg["mode"] == "ae9"
         self.off_banner.setVisible(not on)
@@ -482,6 +483,7 @@ class MainWindow(QWidget):
         self._gated = False
         self._gated_count = 0
         self._sink_state = None
+        self._direct = None
         self.sync_controls()
         self.monitor.rebuild()
         self._refresh_status()
@@ -530,6 +532,7 @@ class MainWindow(QWidget):
         save_config(self.cfg)
         self.sync_controls()
         self._sink_state = None
+        self._direct = None
         self.monitor.rebuild()
         self._refresh_status()
 
@@ -651,6 +654,11 @@ class MainWindow(QWidget):
         self._sink_state = state
         self._refresh_status()
 
+    def set_direct(self, direct):
+        """(label, detail) while an app plays on the card outside PipeWire, else None."""
+        self._direct = direct
+        self._refresh_status()
+
     def set_silent(self, active, count):
         self._silent = active
         self._silent_count = count
@@ -688,8 +696,17 @@ class MainWindow(QWidget):
         s = self._sink_state
         colors = {"running": T.OK, "idle": T.WARN, "suspended": T.IDLE}
         self.dot.set_color(T.DANGER if self._silent or self._onesided or self._gated else colors.get(s, T.DANGER))
-        self.state_lbl.setText((s or "not found").capitalize())
-        self.state_lbl.setToolTip(f"{core.card_short()} sink state")
+        direct = self._direct if s != "running" else None
+        if direct:
+            if not (self._silent or self._onesided or self._gated):
+                self.dot.set_color(T.OK)
+            self.state_lbl.setText(direct[0])
+            self.state_lbl.setToolTip(
+                f"Another app is playing on the {core.card_short()} directly, outside PipeWire "
+                f"({direct[1]}). AudioMon doesn't meter it; the {core.card_short()} sink is {s or 'not found'}.")
+        else:
+            self.state_lbl.setText((s or "not found").capitalize())
+            self.state_lbl.setToolTip(f"{core.card_short()} sink state")
         self.silent_lbl.setVisible(self._silent)
         self.onesided_lbl.setText(f"ONE-SIDED {self._onesided or ''}".strip())
         self.onesided_lbl.setVisible(bool(self._onesided))

@@ -288,6 +288,12 @@ playing native DSD (on by default from driver 0.12.15) or bit-perfect. With
 Let idle off, PipeWire holds that device open for AudioMon's meters, so the
 player can't open it and won't play.
 
+While a player has the card to itself like that, the status line names it:
+**Native DSD64** for a DSD stream, **Direct playback** for PCM, with the
+format in its tooltip, and the Output meter reads "not metered". AudioMon
+only reads the stream's settings from `/proc/asound` and logs when it starts
+and ends. Silence on the meters then isn't a dropout.
+
 **Always capture inputs** (off by default, `--always-capture`) is a
 comparison mode. The output and app meters stay passive, so the sink can
 still suspend, but the four inputs stay wired all the time. That keeps the
@@ -504,6 +510,7 @@ Driver 0.14.2 adds native DSD64 on the AE-7, off unless you turn it on
 (`ae7_dsd=1`). As on the AE-9, AudioMon doesn't meter a DSD stream (the
 player opens `hw:AE7,0` itself, past PipeWire): keep "Let the AE-7 idle" on
 (the default) so PipeWire lets go of the card and the player can open it.
+The status line then reads "Native DSD64".
 
 Thanks to [s3boun3t](https://github.com/s3boun3t) for testing on an
 AE-7.
@@ -549,7 +556,7 @@ everything, use the latest
 | "Card Model" detection, the AE-7 (experimental) | [0.13.0](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.13.0) |
 | The AE-7's Optical Out meter | [0.14.0](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.14.0) |
 | The AE-7's Optical Out Mirror state; a stream Direct Mode is switched off under judged as direct | [0.14.1](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.14.1) |
-| The AE-7's native DSD64 (opt-in, `ae7_dsd=1`), named in the Let-idle note | [0.14.2](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.14.2) |
+| The AE-7's native DSD64 (opt-in, `ae7_dsd=1`), named in the Let-idle note and on the status line | [0.14.2](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.14.2) |
 | The AE-5 and AE-5 Plus (experimental) | 0.15.0 (not released yet) |
 
 </details>
