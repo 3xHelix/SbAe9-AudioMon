@@ -18,9 +18,10 @@ import time
 from . import boards
 from .boards import (  # noqa: F401
     AE, AE5_ENABLE, AE5_STATUS, AE5_WAITING, AE7_ENABLE, AE7_PARK_FILES, AE7_STATUS, AE7_WAITING,
-    CA0132, CA0132_MODELS, CARD_MODEL, DRIVERS, WAITING, Card, Model, MODELS, ae7_waiting,
-    ca0132_identify, card_id, card_models, current, detect_cards, find_card, find_cards, identify,
-    our_card_numbers, refresh, waiting,
+    CA0132, CA0132_MODELS, CARD_MODEL, DRIVERS, TOOL_PREFIXES, WAITING, Card, Model, MODELS,
+    ae7_waiting, ca0132_identify, card_id, card_models, current, detect_cards, driver_tool,
+    enable_command, find_card, find_cards, identify, our_card_numbers, refresh, status_command,
+    tool_name, waiting, waiting_info,
 )
 
 
@@ -272,6 +273,8 @@ def card_present(card_id=None):
 # it, and removes it on any exit (trap EXIT; a kill -9 leaves a stale PID). Run
 # as plain root (no SUDO_USER), or with no /run/user/<uid>, it writes none: the
 # apps then let go only once the driver says the card stopped answering.
+# Driver 0.15.1 renames the command to ae-reload (ae9-reload stays as a link;
+# find it with driver_tool("reload")), but the notice file keeps its name.
 RELOAD_NOTICE = "ae9-reload"
 RELOAD_NOTICE_MAX_S = 120     # an empty / unreadable notice counts this long (ae9-reload waits 90)
 

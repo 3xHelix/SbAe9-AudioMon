@@ -522,8 +522,11 @@ class Mixer:
         """The control's DbScale (min_db, step_db, mute) from its TLV, or None
         when it has none the kit reads (parse_db_tlv), kit 0.7.7."""
         c = self._prep(key)
-        buf = (ctypes.c_uint * 64)()
-        err = snd_ctl_elem_tlv_read(self._h, self._id, buf, ctypes.sizeof(buf))
+        for words in (64, 1024):           # 256 bytes, then 4 KiB for a long one (kit 0.8.3)
+            buf = (ctypes.c_uint * words)()
+            err = snd_ctl_elem_tlv_read(self._h, self._id, buf, ctypes.sizeof(buf))
+            if err != -errno.ENOMEM:
+                break
         if err < 0:
             if -err in _GONE and self._card_gone():
                 self._fail(err, f"read {c.name}'s dB scale")

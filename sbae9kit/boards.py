@@ -178,7 +178,7 @@ MODELS = {
         "formats": ("S32_LE",)}),
     "ae5": Model("ae5", "AE-5", "Sound BlasterX AE-5", "AE5", "ae5", (0x0051, 0x0191), True,
                  # driver 0.15.0 (rc1 on 2026-12-20): experimental, opt-in (ae5=1
-                 # via `sudo ae9-ae5-enable`). Supported from kit 0.7.6: only a
+                 # via `sudo ae-ae5-enable`). Supported from kit 0.7.6: only a
                  # driver that runs the AE-5 binds it (older ones never do), so
                  # nothing changes before that. Provisional. Facts from SBAE9 and
                  # snapshots of an AE-5 Plus on rc1 (testing.ae5). One model for
@@ -615,6 +615,67 @@ AE5_WAITING = {
 }
 # waiting(key)'s words and commands, by model key
 WAITING = {"ae7": AE7_WAITING, "ae5": AE5_WAITING}
+
+
+# The driver's commands (kit 0.8.3). Driver 0.15.1 renames ae9-<x> to ae-<x>
+# (ae9-reload -> ae-reload, ae9-ae7-enable -> ae-ae7-enable, ...); the old
+# names stay as links to the new ones until 0.16.0 at the earliest. Look for
+# the new name first, then the old, so an app works with every driver. Not
+# renamed: the reload notice file (ae9.RELOAD_NOTICE), the optical lock files,
+# ~/ae9-dumps, the AE9_* variables and the module name. The constants above
+# (AE7_ENABLE, ...) keep the old names, which work on every driver to 0.15.x.
+TOOL_PREFIXES = ("ae-", "ae9-")   # new first
+LEGACY_TOOL_PREFIX = "ae9-"       # the name to show when neither is installed
+
+
+def driver_tool(name, which=None):
+    """The path of the driver's command `name` ("reload", "hp-profile",
+    "ae7-enable", ...): ae-<name> if installed, else ae9-<name>, else None."""
+    which = which or shutil.which
+    for prefix in TOOL_PREFIXES:
+        path = which(prefix + name)
+        if path:
+            return path
+    return None
+
+
+def tool_name(name, which=None):
+    """The command name to show users: the installed one (ae-<name> or
+    ae9-<name>), or ae9-<name> when neither is, as that name works on every
+    driver to 0.15.x."""
+    which = which or shutil.which
+    for prefix in TOOL_PREFIXES:
+        if which(prefix + name):
+            return prefix + name
+    return LEGACY_TOOL_PREFIX + name
+
+
+def enable_command(key, which=None):
+    """The command that turns model `key`'s opt-in on ("ae7", "ae5"), by the
+    installed name: "sudo ae-ae7-enable" (then reboot); AE7_ENABLE's text
+    with driver 0.15.0 and earlier."""
+    _opt_in(key)
+    return f"sudo {tool_name(key + '-enable', which)}"
+
+
+def status_command(key, which=None):
+    """The command that shows model `key`'s opt-in state, by the installed
+    name: "ae-ae7-enable --status"."""
+    _opt_in(key)
+    return f"{tool_name(key + '-enable', which)} --status"
+
+
+def waiting_info(key, state, which=None):
+    """WAITING[key][state] with its command by the installed name: (what's
+    going on, the command to offer, whether a reboot follows)."""
+    text, command, reboot = WAITING[key][state]
+    command = enable_command(key, which) if reboot else status_command(key, which)
+    return text, command, reboot
+
+
+def _opt_in(key):
+    if key not in WAITING:
+        raise ValueError(f"no opt-in for {key!r} (known: {sorted(WAITING)})")
 _WAIT_PCI = {"ae7": AE7_PCI, "ae5": AE5_PCI}
 _PARK_FILES = {"ae7": AE7_PARK_FILES, "ae5": ()}
 

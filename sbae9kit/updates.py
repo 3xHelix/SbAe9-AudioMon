@@ -22,6 +22,7 @@ verify_signature(), install() and the rest work without PySide6."""
 
 import dataclasses
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -188,7 +189,9 @@ def http_get(url, limit=MAX_DOWNLOAD, accept=None, *, user_agent):
     try:
         with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
             body = r.read(limit + 1)
-    except OSError as e:          # URLError, timeouts, refused connections
+    except (OSError, http.client.HTTPException, ValueError) as e:
+        # URLError, timeouts, refused connections; a cut-off answer
+        # (IncompleteRead); a bad URL (InvalidURL is a ValueError). Kit 0.8.3.
         raise UpdateError(f"Couldn't reach GitHub ({getattr(e, 'reason', e)}).") from e
     if len(body) > limit:
         raise UpdateError("The download is larger than expected.")
@@ -308,6 +311,9 @@ def install(release, config, get=None, run=None, work_dir=None):
     failure."""
     if not (release.tarball_url and release.sha_url):
         raise UpdateError("This release has no download to install from.")
+    if not release.newer(config.version):      # kit 0.8.3: never an older or the same one
+        raise UpdateError(f"{release.version} isn't newer than the running {config.version}, "
+                          "so it wasn't installed.")
     if not release.sig_url:
         raise UpdateError("This release isn't signed, so it can't be installed from here. "
                           "Update from the Release page instead.")
