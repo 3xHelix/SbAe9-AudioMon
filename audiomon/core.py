@@ -36,6 +36,9 @@ CONFIG_DIR = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"
 CONFIG_PATH = os.path.join(CONFIG_DIR, "sbae9-audiomon", "config.json")
 STATE_DIR = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
 LOG_PATH = os.path.join(STATE_DIR, "sbae9-audiomon", "ae9-debug.log")
+# One AudioMon at a time: two would make the same meter nodes and wire each other's
+LOCK_PATH = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or os.path.join(STATE_DIR, "sbae9-audiomon"),
+                         "sbae9-audiomon.lock")
 DEFAULT_CONFIG = {
     "mode": "ae9",        # "ae9" or "manual"
     "let_idle": True,     # AE-9 mode: don't keep the card awake
@@ -199,7 +202,11 @@ def load_config():
                 m.pop("name", None)
                 m.pop("label", None)
         for i, m in enumerate(user.get("meters", [])[: len(cfg["meters"])]):
-            cfg["meters"][i].update({k: v for k, v in m.items() if k in ("name", "label", "channels")})
+            if not isinstance(m, dict):
+                continue
+            cfg["meters"][i].update({k: v for k, v in m.items()
+                                     if (k in ("name", "label") and isinstance(v, str) and v)
+                                     or (k == "channels" and v in CHANNEL_CHOICES)})
         if user.get("mode") in ("ae9", "manual"):
             cfg["mode"] = user["mode"]
         for k in ("let_idle", "always_capture", "frameless", "glass"):
@@ -247,3 +254,30 @@ def save_config(cfg):
             json.dump(out, f, indent=2)
     except OSError as e:
         print(f"sbae9-audiomon: could not save config: {e}", file=sys.stderr)
+
+
+def instance_lock(path=None, wait=0.0):
+    """Take the one-AudioMon lock: the open lock file (keep it), or None while
+    another AudioMon holds it. `wait`: seconds to keep trying (a restart's new
+    copy starting while the old one quits)."""
+    import fcntl
+    import time
+    path = path or LOCK_PATH
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    f = open(path, "a")
+    end = time.monotonic() + wait
+    while True:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return f
+        except OSError:
+            if time.monotonic() >= end:
+                f.close()
+                return None
+            time.sleep(0.1)
+
+
+def release_lock(lock):
+    """Let the next AudioMon start (a restart's new copy)."""
+    if lock is not None:
+        lock.close()

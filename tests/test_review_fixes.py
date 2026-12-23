@@ -12,6 +12,7 @@ import support
 support.setup()
 from audiomon import core, eventlog, monitor, pipewire
 from audiomon.window import MainWindow
+from sbae9kit import testing
 from test_ae9_monitor import MonitorTest, app, process, wait_until  # noqa: F401
 
 Linker = support.REAL.get("Linker", pipewire.Linker)
@@ -259,6 +260,131 @@ class SinkStateAfterRebuild(MonitorTest):
         self.win.monitor.rebuild()      # before the old view saw the card go
         process(500)
         self.assertEqual(self.win.state_lbl.text(), "Not found")
+
+
+class MetersOnlyTheDetectedCard(MonitorTest):
+    # the AE-9, and a card on the driver detection doesn't recognise (an id
+    # and subsystem no model has)
+    cards = (testing.AE9_CARD, ("AEZ", "Sound Blaster", "Creative Labs card at 0xfc008000 irq 46",
+                                (0x1102, 0x0f00), "snd-hda-codec-creative-ae9", ("0p", "0c")))
+
+    def tearDown(self):
+        super().tearDown()
+        support.reset()
+
+    def test_a_second_unrecognised_card_never_matches(self):
+        """One card detected: another card on the driver (one detection didn't
+        recognise) is still not metered, even with lower node ids."""
+        self.assertEqual(len(core.cards()), 1)
+        self.assertIs(self.view.match_card, self.view.card)
+        drv = {"alsa.driver_name": "snd_hda_codec_creative_ae9", "media.class": "Audio/Sink"}
+        snap = pipewire.Snapshot([
+            node(4, "alsa_output.stray", **drv, **{"alsa.id": "AE7"}),
+            node(9, "alsa_output.ae9", **drv, **{"alsa.id": "AE9"})])
+        self.assertEqual(pipewire.find_ae9(snap, self.view.match_card)["monitor"].id, 9)
+
+
+class PcmsChanged(MonitorTest):
+    """A driver update applied with ae-reload can add or drop a PCM while the
+    card keeps its id and number: the meters follow (0.5.6 review)."""
+
+    def tearDown(self):
+        super().tearDown()
+        support.reset()
+
+    def test_a_pcm_gone_rebuilds_the_meters(self):
+        import os
+        import shutil
+        self.assertIn("optical_out", self.view.fixed)
+        old = self.view
+        shutil.rmtree(os.path.join(old.card.proc, "pcm4p"))
+        self.assertTrue(wait_until(lambda: self.view is not old, 5.0))
+        self.assertNotIn("optical_out", self.view.fixed)
+        self.assertIn("The driver's PCMs changed (now: AE-9 (card", self.log_text())
+
+    def test_not_while_the_card_is_let_go(self):
+        import os
+        import shutil
+        old = self.view
+        with mock.patch.dict(monitor.driverstate.LET_GO, {"reload": True, "gone": False}):
+            shutil.rmtree(os.path.join(old.card.proc, "pcm4p"))
+            process(2600)
+            self.assertIs(self.view, old)
+
+
+class OneAtATime(unittest.TestCase):
+    def test_second_copy_is_refused_until_the_first_quits(self):
+        import tempfile
+        path = os.path.join(tempfile.mkdtemp(), "run", "sbae9-audiomon.lock")
+        first = core.instance_lock(path)
+        self.assertIsNotNone(first)
+        self.assertIsNone(core.instance_lock(path))
+        core.release_lock(first)
+        second = core.instance_lock(path)
+        self.assertIsNotNone(second)
+        core.release_lock(second)
+
+    def test_a_restarts_new_copy_waits_for_the_old(self):
+        import tempfile
+        import threading
+        path = os.path.join(tempfile.mkdtemp(), "sbae9-audiomon.lock")
+        old = core.instance_lock(path)
+        threading.Timer(0.3, core.release_lock, (old,)).start()
+        new = core.instance_lock(path, wait=3.0)
+        self.assertIsNotNone(new)
+        core.release_lock(new)
+
+    def test_default_path_is_in_the_runtime_dir(self):
+        self.assertTrue(core.LOCK_PATH.endswith("sbae9-audiomon.lock"))
+
+
+class UnreadablePwDumpUpdate(unittest.TestCase):
+    def test_skipped_not_stalled(self):
+        """One update pw-dump can't have meant (nan isn't JSON) is skipped, and
+        the next one is read, not waited behind for 64 MiB."""
+        bad = b'[\n  { "id": 3, "info": { "volume": nan } }\n]\n'
+        good = b'[\n  { "id": 1, "type": "PipeWire:Interface:Node", "info": { "props": {} } }\n]\n'
+        reads = [bad + good, b""]
+        Graph = support.REAL["Graph"]
+        with mock.patch.object(pipewire.threading, "Thread"):
+            g = Graph()
+        proc = mock.Mock()
+        proc.stdout.fileno.return_value = -1
+
+        def popen(*a, **k):
+            if not reads:
+                raise FileNotFoundError     # ends the loop after one run
+            return proc
+        with mock.patch.object(pipewire.subprocess, "Popen", side_effect=popen), \
+                mock.patch.object(pipewire.os, "read", side_effect=lambda fd, n: reads.pop(0)), \
+                mock.patch.object(pipewire.time, "sleep"):
+            g._run()
+        self.assertEqual(g.skipped, 1)
+        self.assertIn(1, g.objects)
+        self.assertNotIn(3, g.objects)
+
+
+class BadMeterEntries(unittest.TestCase):
+    def test_wrong_types_keep_the_defaults(self):
+        os.makedirs(os.path.dirname(core.CONFIG_PATH), exist_ok=True)
+        self.addCleanup(core.save_config, core.load_config())
+        with open(core.CONFIG_PATH, "w") as f:
+            json.dump({"meters": [{"name": 5, "label": None, "channels": 3}, "junk"]}, f)
+        cfg = core.load_config()
+        self.assertEqual(cfg["meters"][0]["name"], "sbae9-audiomon.in")
+        self.assertEqual(cfg["meters"][0]["label"], "AudioMon In")
+        self.assertEqual(cfg["meters"][0]["channels"], 2)
+        self.assertEqual(cfg["meters"][1]["name"], "sbae9-audiomon.out")
+
+
+class AnsweringAgainOnlyAfterOff(MonitorTest):
+    def test_amixer_restart_resending_on_isnt_logged(self):
+        support.CONTROLS.set("Card Answering", "on")    # an amixer restart sends it again
+        process(400)
+        self.assertNotIn("answering again", self.log_text())
+        support.CONTROLS.set("Card Answering", "off")
+        support.CONTROLS.set("Card Answering", "on")
+        self.assertTrue(wait_until(lambda: "answering again" in self.log_text()))
 
 if __name__ == "__main__":
     unittest.main()

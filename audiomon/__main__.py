@@ -5,13 +5,14 @@ import argparse
 import signal
 import sys
 
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMessageBox
 
 from sbae9kit import desktop
 
 from . import __version__
 from . import theme as T
-from .core import APP_ID, APP_NAME, CHANNEL_CHOICES, LOG_PATH, load_config, run_only, save_config
+from .core import (APP_ID, APP_NAME, CHANNEL_CHOICES, LOG_PATH, instance_lock, load_config, release_lock,
+                   run_only, save_config)
 from .eventlog import EventLog
 from .theme import stylesheet
 from .window import MainWindow
@@ -79,6 +80,13 @@ def main():
     app.setStyle("Fusion")
     app.setStyleSheet(stylesheet())
 
+    # One at a time: a second copy would make the same meter nodes, and each
+    # would wire the other's. Wait a little for a restart's old copy to quit.
+    lock = instance_lock(wait=5.0)
+    if lock is None:
+        QMessageBox.information(None, APP_NAME, f"{APP_NAME} is already running.")
+        return 1
+
     log = EventLog(args.log)
     win = None
 
@@ -96,7 +104,10 @@ def main():
         """Reopen the app (Glass on/off, a new UI scale): stop our meters
         first so the new copy doesn't meet our nodes, start it, then quit.
         One-off options in `drop` are left out so the saved choice wins."""
-        if desktop.relaunch(drop=drop, before=win.stop):
+        def before():
+            win.stop()
+            release_lock(lock)      # the new copy takes it
+        if desktop.relaunch(drop=drop, before=before):
             app.quit()
 
     def repalette(name):

@@ -22,6 +22,7 @@ WIRE_GRACE = 1.0        # ignore What U Hear for this long after (re)wiring it
 PW_RESTART_GRACE = 3.0  # no SILENT for this long after PipeWire comes back
 CHANGE_NOTE_FOR = 30.0  # a dropout line names a driver change this recent
 HW_PARAMS_EVERY = 0.5   # seconds between looks at the stream's format while it runs
+TAP_CHECK_EVERY = 2.0   # seconds between looks at which PCMs the card offers
 SETTLE = 3.0            # after a stream starts or a driver setting changes: no ONE-SIDED
                         # (and no SILENT after a Direct Mode switch, or while a new stream
                         # moves into the DSP), since the driver restarts or reroutes it
@@ -351,6 +352,8 @@ class AE9View(QWidget):
         self.direct = None          # (label, detail): an app playing on the card outside PipeWire
         self.settle = {}            # "both" / "onesided" -> (until, why)
         self.next_hw_check = 0.0
+        self.next_tap_check = 0.0
+        self.graph_skipped = 0
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -369,8 +372,9 @@ class AE9View(QWidget):
         self.dsp_rates = (self.card and self.card.model.features.get("dsp_rates")) or (48000, 96000)
         # Direct Mode's most channels (the AE-7: stereo); None: any the stream has
         self.direct_channels = self.card and self.card.model.features.get("direct_channels")
-        # with two of our cards, meter only the detected one's nodes
-        self.match_card = self.card if len(core.cards()) > 1 else None
+        # with two cards on the driver, meter only the detected one's nodes, also
+        # when detection didn't recognise the other (it still counts here)
+        self.match_card = self.card if len(ae9.our_card_numbers()) > 1 else None
         for key, title, node_name, _gated in self.taps:
             passive = self.let_idle and key in ("monitor", "optical_out")
             p = MeterPanel(SHORT_NAMES[key], node_name, 2, passive=passive,
@@ -443,6 +447,11 @@ class AE9View(QWidget):
         if core.card_signature() != self.card_sig:
             self._cards_changed()
             return
+        if now >= self.next_tap_check:
+            self.next_tap_check = now + TAP_CHECK_EVERY
+            if self._taps_changed():
+                self._cards_changed("The driver's PCMs changed")
+                return
         for p in self.fixed.values():
             p.tick(now, dt)
         for p, _, _ in self.streams.values():
@@ -535,14 +544,24 @@ class AE9View(QWidget):
         self.onesided.update(now, self.fixed["monitor"].capture, self.fixed["wuh"].capture,
                              not held, held, **setup)
 
-    def _cards_changed(self):
+    def _taps_changed(self):
+        """The card's PCMs no longer give this view's meters: a driver update
+        applied with ae-reload keeps the card's id and number but can add a
+        PCM (an Optical Out). Not while the card is let go or gone (a reload
+        in progress): only /proc/asound entries are looked at."""
+        if self.card is None or driverstate.LET_GO or not os.path.isdir(self.card.proc):
+            return False
+        return card_taps(self.card) != self.taps
+
+    def _cards_changed(self, why=None):
         """The control watcher looked for the cards again (a driver reload, or
         a card found after none) and they differ from what this view was built
-        for: another model, or ALSA numbers that moved. Rebuild the meters for
-        them, so a stale card number can't match another card's nodes."""
+        for: another model, or ALSA numbers that moved; or the card's PCMs
+        changed. Rebuild the meters for them, so a stale card number can't
+        match another card's nodes."""
         self.stopped = True     # no more ticks; the page rebuilds us next
         found = ", ".join(f"{c.short} (card {c.index})" for c in core.cards()) or "none"
-        self.log(f"Cards changed (now: {found}); rebuilding meters")
+        self.log(f"{why or 'Cards changed'} (now: {found}); rebuilding meters")
         QTimer.singleShot(0, self._rebuild_if_current)
 
     def _rebuild_if_current(self):
@@ -648,7 +667,8 @@ class AE9View(QWidget):
                 if name == "Direct Mode Switch":    # the driver restarts the running stream
                     self._settle_for(now, "both", f"Direct Mode switched {value}")
                     self._direct_mode_switched(value)
-            if name == driverstate.CARD_ANSWERING:
+            if name == driverstate.CARD_ANSWERING and old != value:
+                # (an amixer restart sends "on" again: not news unless it was off)
                 self._card_answering(value == "on", old is None)
         if self.first_state and (len(self.first_state) >= len(driverstate.WATCH)
                                  or now - self.first_since > 1.0):
@@ -755,6 +775,11 @@ class AE9View(QWidget):
         for the silent-restart bug."""
         down = getattr(self.graph, "down_since", None) is not None
         restarts = getattr(self.graph, "restarts", 0)
+        skipped = getattr(self.graph, "skipped", 0)
+        if skipped != self.graph_skipped:
+            self.log(f"pw-dump: skipped {skipped - self.graph_skipped} unreadable update(s); "
+                     "the next full update catches up")
+            self.graph_skipped = skipped
         if down and not self.pw_down:
             self.pw_down = True
             self.log("PipeWire went away (restarting?): meters paused, SILENT held off")

@@ -25,6 +25,7 @@ class Graph:
         self.error = None
         self.down_since = None      # monotonic time pw-dump lost PipeWire, None while connected
         self.restarts = 0           # times PipeWire came back after being lost
+        self.skipped = 0            # unreadable updates skipped
         self._stopping = False
         self._proc = None
         threading.Thread(target=self._run, daemon=True).start()
@@ -79,7 +80,15 @@ class Graph:
                     try:
                         arr, pos = dec.raw_decode(buf, pos)
                     except json.JSONDecodeError:
-                        break  # incomplete; wait for more
+                        # pw-dump starts each update with "[" at the start of a
+                        # line (nested ones are indented): with another update
+                        # after it, this one is unreadable, not incomplete
+                        nxt = buf.find("\n[", pos + 1)
+                        if nxt < 0:
+                            break  # incomplete; wait for more
+                        self.skipped += 1
+                        pos = nxt + 1
+                        continue
                     self._apply(arr)
                 buf = buf[pos:]
                 if len(buf) > 64 << 20:  # garbage we can't parse; start over

@@ -46,6 +46,23 @@ Blaster AE-9. A debugging companion to
   away.
 - The status bar kept the old sink's "Running" after a rebuild that found
   no sink. It reads "Not found".
+- With a second card on the driver that detection didn't recognise, only
+  the detected card's nodes are metered. Before, the other card's could be,
+  while the driver state came from the detected one.
+- A driver update applied with `ae-reload` that adds or drops a PCM (an
+  Optical Out) keeps the card's id and number: the meters now follow it
+  within 2 seconds instead of at the next start. Not checked while the card
+  is let go or mid-reload.
+- One AudioMon at a time: a second copy says "Audio Mon is already running"
+  and quits, instead of making the same meter nodes and leaving its meters
+  silent and its dropout checks blind. A Glass or scale restart hands over
+  the lock.
+- One unreadable `pw-dump` update is skipped and logged, instead of
+  stalling the meters until 64 MiB had piled up behind it.
+- "answering again (driver reloaded)" is logged only after the card had
+  stopped answering, not each time amixer restarts.
+- A meter entry of the wrong type in the settings file (a number for a
+  name) keeps the default instead of stopping the app at start.
 
 ### Tests
 
