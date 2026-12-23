@@ -56,6 +56,13 @@ DRIVER_STATE = {"Headphone Profile": "Off", "PCM Bit Depth": "24-bit", "Direct M
                 "Card Answering": "on", "Driver Health": "0, 0, 0, 0, 0, 96, 5, 86"}
 
 
+class _FakeLinker(testing.FakeLinker):
+    """The kit's fake runs each command at once: nothing queued to drop."""
+
+    def drop_queued(self):
+        pass
+
+
 class FakeControls:
     """Stands in for driverstate.ControlWatcher: set() is a control changing."""
 
@@ -197,8 +204,9 @@ def setup(offscreen=True, time_scale=0.06, quiet=True):
             f.write(value + "\n")
     REAL.setdefault("Linker", pipewire.Linker)      # for tests of the real command lines
     REAL.setdefault("Capture", capture.Capture)
+    REAL.setdefault("Graph", pipewire.Graph)
     pipewire.Graph = current
-    pipewire.Linker = lambda: testing.FakeLinker(current)
+    pipewire.Linker = lambda graph=None: _FakeLinker(current)
     capture.Capture = testing.make_fake_capture(current, core.CHANNEL_MAPS, core.RATE, app_name=core.APP_NAME)
     core.driver_info = lambda: FAKE_DRIVER
     from sbae9kit import boards

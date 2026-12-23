@@ -13,9 +13,11 @@ changes your audio: it only adds its own meter links and reads the driver's
 controls.
 
 This release pairs with
-[SbAe9-Drv v0.14.2](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.14.2). It also runs on an AE-7,
-whose driver support is experimental (see [The AE-7](#the-ae-7)), and is
-ready for the AE-5 and AE-5 Plus on driver 0.15.0 (see
+[SbAe9-Drv v0.15.0](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.15.0), and is ready for
+driver 0.15.1's command names (`ae-reload`, `ae-ae7-enable`...; the older
+`ae9-*` names still work, and AudioMon names whichever is installed). It
+also runs on an AE-7, whose driver support is experimental (see
+[The AE-7](#the-ae-7)), and on the AE-5 and AE-5 Plus (see
 [The AE-5 and AE-5 Plus](#the-ae-5-and-ae-5-plus)). Every name in the window
 follows the card it finds.
 
@@ -31,7 +33,7 @@ follows the card it finds.
   with every driver setting change and the stream format.
 - **Driver health** line and a notice when the card stops answering
   (driver 0.12.9+), letting go of the card so it can be reloaded, and while
-  `ae9-reload` runs (driver 0.12.13+).
+  `ae-reload` runs (driver 0.12.13+).
 - **AE-7 (experimental)**: named and metered as an AE-7, with a notice and the
   command to run when the driver's AE-7 support is off.
 - **AE-5 and AE-5 Plus (driver 0.15.0, experimental)**: named by the card
@@ -328,7 +330,7 @@ Monitor and Event Log pages. Times are local, to the second, to line up with
   (from `/proc/asound/AE9/pcm0p/sub0/hw_params`);
 - SILENT, ONE-SIDED and GATED start and end, and where the WAV was saved;
 - Driver Health changes, the card stopping and starting to answer, and
-  `ae9-reload` releasing and reopening the card.
+  `ae-reload` releasing and reopening the card.
 
 SILENT, ONE-SIDED and GATED lines and card (re)appearances include the
 driver version and srcversion from `/sys/module/snd_hda_codec_creative_ae9/`.
@@ -443,23 +445,26 @@ card isn't answering.
 When the driver's read-only "Card Answering" control goes off, AudioMon lets
 go of the card: its `amixer` watcher exits and nothing opens the card again,
 so `modprobe -r` isn't blocked by AudioMon. A red notice beside the App
-streams title says so: reload the driver with `ae9-reload` (named when it's installed) or
-power the PC off (without `ae9-reload`, SbAe9-SBC shows the steps).
+streams title says so: reload the driver with `ae-reload` (named when it's installed:
+`ae9-reload` on drivers before 0.15.1) or power the PC off (without either,
+SbAe9-SBC shows the steps).
 
 AudioMon then only watches `/sys/module/snd_hda_codec_creative_ae9` and
 `/proc/asound/AE9`, and follows the controls again once the driver has gone
-away and come back. Older drivers don't have the control, so the card always
-counts as answering.
+away and come back, or until an `ae-reload` is over (its notice, below), so a
+fast reload isn't missed. Older drivers don't have the control, so the card
+always counts as answering.
 
 If the cards it finds then differ from before (another card, or the ALSA
 card numbers moved), AudioMon rebuilds its meters for them, logs it, and the
 window names the card it now meters. The same cards coming back change
 nothing.
 
-### During `ae9-reload`
+### During `ae-reload`
 
 ([driver 0.12.13](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.12.13)+)
-`ae9-reload` leaves a notice (`$XDG_RUNTIME_DIR/ae9-reload`, holding its PID)
+`ae-reload` (`ae9-reload` before driver 0.15.1) leaves a notice
+(`$XDG_RUNTIME_DIR/ae9-reload`, holding its PID, under that name on every driver)
 while it reloads the driver. AudioMon checks for it every quarter second and
 lets go of the card while that reload runs, the same way as when the card
 stops answering, so a reload of a working card isn't blocked with AudioMon
@@ -470,7 +475,7 @@ records both steps. Older drivers don't write the notice.
 ### Reporting a fault
 
 Attach the debug log, any saved WAVs, and the output of
-`sudo ae9-full-dump` (from SbAe9-Drv; driver 0.12.6+ adds a "Driver state"
+`sudo ae-full-dump` (`ae9-full-dump` before driver 0.15.1; from SbAe9-Drv; driver 0.12.6+ adds a "Driver state"
 section). AudioMon doesn't read the driver's debugfs itself (it's root-only).
 
 The meters measure digital levels: PipeWire and What U Hear. A fault only at
@@ -486,16 +491,18 @@ then the card stays on the kernel's own driver and AudioMon shows a notice
 beside "App streams" with what to do:
 
 ```sh
-sudo ae9-ae7-enable        # then reboot
-ae9-ae7-enable --status    # if the notice says enabling isn't finished
+sudo ae-ae7-enable         # then reboot
+ae-ae7-enable --status     # if the notice says enabling isn't finished
 ```
+
+(`ae9-ae7-enable` before driver 0.15.1. The notice names whichever is installed.)
 
 With the support off, the driver's tools usually **park** the AE-7 (driver
 0.13.0): no driver takes it, on purpose, because the kernel's own driver can
 hang the PC at boot on AE-7s with an ASMedia PCIe bridge. AudioMon tells a
 parked card (one of the park files, `/etc/udev/rules.d/00-ae7-park.rules` or
 `/etc/modprobe.d/ae7-park.conf`, is there) from one whose enabling isn't
-finished, and both from one on the kernel's driver. `ae9-ae7-enable --status`
+finished, and both from one on the kernel's driver. `ae-ae7-enable --status`
 shows which, and the bridge.
 
 On an AE-7 the window, the meters, their hover text and the debug log say
@@ -517,9 +524,9 @@ AE-7.
 
 ## The AE-5 and AE-5 Plus
 
-*Experimental, and waiting on driver 0.15.0, which isn't released yet.*
-That driver runs the AE-5 and AE-5 Plus only when you turn it on
-(`sudo ae9-ae5-enable`, then reboot); until then the card stays on the
+*Experimental* ([driver 0.15.0](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.15.0)+).
+The driver runs the AE-5 and AE-5 Plus only when you turn it on
+(`sudo ae9-ae5-enable`, or `sudo ae-ae5-enable` from 0.15.1, then reboot); until then the card stays on the
 kernel's own driver and AudioMon doesn't count it as its card.
 
 On an AE-5 Plus the window, the settings, the meters, their hover text and
@@ -557,7 +564,8 @@ everything, use the latest
 | The AE-7's Optical Out meter | [0.14.0](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.14.0) |
 | The AE-7's Optical Out Mirror state; a stream Direct Mode is switched off under judged as direct | [0.14.1](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.14.1) |
 | The AE-7's native DSD64 (opt-in, `ae7_dsd=1`), named in the Let-idle note and on the status line | [0.14.2](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.14.2) |
-| The AE-5 and AE-5 Plus (experimental) | 0.15.0 (not released yet) |
+| The AE-5 and AE-5 Plus (experimental) | [0.15.0](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.15.0) |
+| The `ae-*` command names (`ae-reload`, `ae-ae7-enable`...), named when installed; `ae9-*` before | 0.15.1 (not released yet) |
 
 </details>
 

@@ -5,7 +5,6 @@ from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
 import os
-import shutil
 
 from sbae9kit import ae9
 
@@ -292,19 +291,21 @@ class SilenceDetector:
 
 
 def stopped_notice():
-    """What to do once the card stopped answering: driver 0.12.9's ae9-reload
-    when it's installed, else the steps SbAe9-SBC shows."""
-    if shutil.which("ae9-reload"):
+    """What to do once the card stopped answering: the driver's reload command
+    by its installed name (ae-reload from driver 0.15.1, ae9-reload from
+    0.12.9), else the steps SbAe9-SBC shows."""
+    if ae9.driver_tool("reload"):
         return (f"The {core.card_short()} stopped answering. AudioMon has let go of the card. Reload the "
-                "driver with: ae9-reload (in a terminal), or power the PC off.")
+                f"driver with: {ae9.tool_name('reload')} (in a terminal), or power the PC off.")
     return (f"The {core.card_short()} stopped answering. AudioMon has let go of the card so the driver can be "
             "reloaded: reload the driver or power the PC off (SbAe9-SBC shows the steps).")
 
 
 def ae7_notice(waiting):
     """What to do about an AE-7 the driver doesn't run (ae9.ae7_waiting()):
-    the kit's sentence and command, shared with SbAe9-SBC."""
-    sentence, command, reboot = ae9.AE7_WAITING[waiting]
+    the kit's sentence and command (by the installed name: ae-ae7-enable from
+    driver 0.15.1), shared with SbAe9-SBC."""
+    sentence, command, reboot = ae9.waiting_info("ae7", waiting)
     return (f"Sound Blaster AE-7 found. {sentence} Run in a terminal: {command}"
             + (", then reboot." if reboot else "."))
 
@@ -319,7 +320,7 @@ class AE9View(QWidget):
         self.let_idle = win.cfg["let_idle"]
         self.always_capture = win.cfg["always_capture"]
         self.graph = pipewire.Graph()
-        self.linker = pipewire.Linker()
+        self.linker = pipewire.Linker(self.graph)
         self.seen_version = -1
         self.last_reconcile = 0.0
         self.pending = {}           # (out_port, in_port) or ("rm", link_id) -> time queued
@@ -768,6 +769,7 @@ class AE9View(QWidget):
     def _pipewire_reset(self, now):
         self.silence.end(now, "PipeWire restarted")
         self.pending.clear()            # old link requests died with PipeWire
+        self.linker.drop_queued()       # ...and the queued ones name its old ids
         self.made.clear()               # and so did every link we made
         self.reported_failures.clear()
         self.wuh_ready_since = None

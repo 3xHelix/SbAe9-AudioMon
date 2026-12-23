@@ -61,6 +61,7 @@ class MonitorPage(Page):
             self.view = None
             self.win.reset_dropouts()
             self.win.set_direct(None)     # the new view looks again
+            self.win.set_sink_state(None)  # ...and reports its own sink (none: "Not found")
         self.win.show_card_name()
         on = self.win.cfg["mode"] == "ae9"
         self.off_banner.setVisible(not on)

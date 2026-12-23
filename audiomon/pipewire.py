@@ -57,6 +57,8 @@ class Graph:
                 self.error = "pw-dump not found (install pipewire-utils, or pipewire-bin on Debian / Ubuntu)"
                 return
             self._proc = proc
+            if self._stopping:
+                proc.terminate()    # stop() came while pw-dump was starting: it saw the old one
             with self.lock:
                 self.objects = {}
                 self.version += 1
@@ -65,7 +67,7 @@ class Graph:
             fd = proc.stdout.fileno()
             while True:
                 chunk = os.read(fd, 1 << 16)
-                if not chunk:
+                if not chunk or self._stopping:
                     break
                 buf += utf8.decode(chunk)
                 pos = 0
@@ -182,21 +184,68 @@ def find_ae9(snap, card=None):
 
 
 class Linker:
-    """Runs pw-link commands on a worker thread so the UI never blocks."""
+    """Runs pw-link commands on a worker thread so the UI never blocks.
 
-    def __init__(self):
+    With the Graph, each command names our own meter's input port when it's
+    queued ("sbae9-audiomon.ae9.wuh:input_FL"), not its numeric id: PipeWire
+    reuses freed ids, and a command that runs a moment later must never link
+    into, or cut, another program's port. A link or unlink whose input isn't
+    one of our meters is refused."""
+
+    def __init__(self, graph=None):
+        self.graph = graph
         self.q = queue.Queue()
         self.failures = queue.Queue()
+        self.gen = 0                # drop_queued() skips commands queued before it
         # --wait (PipeWire 1.2+) reports a link that fails after creation; 1.0.x lacks it
         self.wait = ["--wait"] if has_option("pw-link", "--wait") else []
         self.thread = threading.Thread(target=self._run, daemon=True)
         self.thread.start()
 
+    def _snapshot(self):
+        return Snapshot(self.graph.snapshot()[1]) if self.graph else None
+
+    @staticmethod
+    def our_input(snap, port_id):
+        """'<meter node>:<port>' for an input port of one of our meters, else None."""
+        port = snap.ports.get(port_id)
+        node = snap.nodes.get(port.node) if port else None
+        if port and node and not port.out and is_ours(node) and ":" not in node.name:
+            return f"{node.name}:{port.name}"
+        return None
+
     def link(self, out_port, in_port):
-        self.q.put(["pw-link", *self.wait, str(out_port), str(in_port)])
+        target = str(in_port)
+        snap = self._snapshot()
+        if snap is not None:
+            if in_port not in snap.ports:
+                return                  # gone already: the next pass wires what's there
+            target = self.our_input(snap, in_port)
+            if target is None:
+                self.failures.put(f"pw-link {out_port} {in_port}: not one of our meters' inputs, not linked")
+                return
+        self._put(["pw-link", *self.wait, str(out_port), target])
 
     def unlink(self, link_id):
-        self.q.put(["pw-link", "--disconnect", str(link_id)])
+        snap = self._snapshot()
+        if snap is None:
+            self._put(["pw-link", "--disconnect", str(link_id)])
+            return
+        link = snap.links.get(link_id)
+        if link is None:
+            return                      # gone already
+        target = self.our_input(snap, link.in_port)
+        if target is None:
+            self.failures.put(f"pw-link --disconnect {link_id}: not a link into our meters, left alone")
+            return
+        self._put(["pw-link", "--disconnect", str(link.out_port), target])
+
+    def _put(self, cmd):
+        self.q.put((self.gen, cmd))
+
+    def drop_queued(self):
+        """Skip the commands still queued (PipeWire restarted: their ids are stale)."""
+        self.gen += 1
 
     def stop(self):
         """End the worker once the commands already asked for have run."""
@@ -204,9 +253,12 @@ class Linker:
 
     def _run(self):
         while True:
-            cmd = self.q.get()
-            if cmd is None:
+            item = self.q.get()
+            if item is None:
                 return
+            gen, cmd = item
+            if gen != self.gen:
+                continue
             try:
                 r = subprocess.run(cmd, capture_output=True, text=True, timeout=5,
                                    env=dict(os.environ, LC_ALL="C"))

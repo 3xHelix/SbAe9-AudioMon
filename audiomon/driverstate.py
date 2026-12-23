@@ -434,9 +434,11 @@ class ControlWatcher:
                 self.error = "amixer not found (install alsa-utils)"
                 return
             self._proc = proc
+            if self._stopping:
+                proc.terminate()    # stop() came while amixer was starting: it saw the old one
             for line in proc.stdout:
                 ev = parse_event(line)
-                if self.released:
+                if self.released or self._stopping:
                     break
                 if not ev or ev[2] not in self.watch or ev[0] not in ("add", "value"):
                     continue
@@ -490,9 +492,15 @@ class ControlWatcher:
 
     def _wait_for_reload(self, every=0.5):
         """Wait, without opening the card, until the driver has gone away and
-        come back (its module and the card in /proc/asound)."""
+        come back (its module and the card in /proc/asound). An ae-reload's
+        notice counts as gone: a fast reload can unload and load between two
+        looks, so follow the notice until the reload is over."""
         gone = LET_GO.get("gone", False)    # an earlier watcher may have seen it go
         while not self._stopping:
+            if self.notice.active():
+                LET_GO["gone"] = True
+                self._wait_for_reload_notice()
+                return
             present = all(os.path.exists(p) for p in reload_paths())
             if not present:
                 gone = LET_GO["gone"] = True

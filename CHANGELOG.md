@@ -18,10 +18,48 @@ Blaster AE-9. A debugging companion to
   `/proc/asound` only (DSD by its format, never by the rate: 88.2 kHz PCM
   has the same), and not while AudioMon has let go of the card.
 
+### Changed
+
+- Driver 0.15.1's command names: the "card stopped answering" notice names
+  `ae-reload` when it's installed, else `ae9-reload`, and the AE-7 notice
+  `sudo ae-ae7-enable` or `ae9-ae7-enable` the same way. The old names stay
+  as links in 0.15.1, so every driver works. The reload notice file keeps
+  its name.
+- README: pairs with driver 0.15.0 (the AE-5 / AE-5 Plus are no longer
+  waiting on it) and uses the `ae-*` names, with the old ones noted.
+
+### Fixed (from a review of the whole app)
+
+- A settings change or card rebuild landing while `amixer events` was
+  starting left that amixer running for good, holding the card's control
+  device and blocking `modprobe -r` at the next reload. The same for
+  `pw-dump`.
+- `pw-link` commands name our own meter's input port
+  (`sbae9-audiomon.ae9.wuh:input_FL`), and disconnect by port pair instead
+  of link id, so a command that runs a moment after it was decided can't
+  touch another program's port after PipeWire reuses the id. A link whose
+  input isn't one of our meters is refused and logged. Commands still
+  queued when PipeWire restarts are dropped.
+- After the card stopped answering, a fast `ae-reload` (unloading and
+  loading between two looks) was missed and the notice stayed up until
+  AudioMon restarted: the reload's notice now counts as the driver going
+  away.
+- The status bar kept the old sink's "Running" after a rebuild that found
+  no sink. It reads "Not found".
+
+### Tests
+
+- Driver 0.15.1's 5 ms of zeros at the start of What U Hear and mic
+  recordings: not a dropout (What U Hear is ignored for its first second
+  after wiring), and silence past that is still flagged.
+
 ### Changed (kit)
 
 - SbAe9-Kit 0.8.2: the live AE-9 test fake is snapshotted on driver 0.14.2,
   with the card's real dB scales. Only the kit's test fakes change.
+- SbAe9-Kit 0.8.3: finds the driver's commands by their 0.15.1 names
+  (`ae-<x>`), falling back to `ae9-<x>`, and builds the AE-7 / AE-5 opt-in
+  lines from the installed name.
 
 ## 0.5.5 (2026-12-21)
 

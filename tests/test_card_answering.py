@@ -140,6 +140,46 @@ class CardAnswering(unittest.TestCase):
         self.assertFalse(w.released)
 
 
+    def test_a_fast_reload_after_the_card_stopped_answering(self):
+        """Card Answering off, then ae-reload unloads and loads the driver
+        between two looks: its notice says a reload ran (0.5.6 review)."""
+        self.procs.append(FakeProc([], block=threading.Event()))
+        w = ControlWatcher()
+        self.addCleanup(w.stop)
+        self.assertTrue(wait_for(lambda: w.released))
+        testing.write_reload_notice(self.notice)       # ae-reload starts; the card never looks gone
+        time.sleep(1.0)
+        self.assertEqual(self.popen.call_count, 1)     # not while it runs
+        os.remove(self.notice)                         # done
+        self.assertTrue(wait_for(lambda: self.popen.call_count == 2))
+        self.assertFalse(w.released)
+        self.assertEqual(driverstate.LET_GO, {})
+
+    def test_stop_while_amixer_starts(self):
+        """stop() between Popen and the watcher keeping the process: the new
+        amixer must still be ended, or it holds the card's control device
+        open for good and blocks modprobe -r (0.5.6 review)."""
+        block = threading.Event()
+        started = FakeProc(EVENTS[:1], block=block)
+        holder = []
+
+        def popen(*a, **k):
+            holder[0].stop()                # lands while amixer starts
+            return started
+
+        self.popen.side_effect = popen
+        w = ControlWatcher.__new__(ControlWatcher)
+        holder.append(w)
+        with mock.patch.object(driverstate.threading, "Thread") as thread:
+            ControlWatcher.__init__(w)      # no threads yet: run the loop here
+        self.assertEqual(thread.call_count, 3)
+        done = threading.Thread(target=w._run, daemon=True)
+        done.start()
+        done.join(3)
+        self.assertFalse(done.is_alive())
+        self.assertTrue(started.terminated)
+        self.assertEqual(self.cgets, [])    # its events aren't read
+
     def test_let_go_is_cleared_before_the_cards_are_looked_up_again(self):
         """A card list that changed at the reload rebuilds the view right away:
         the new view's watcher must not start let go, or it waits for an unload

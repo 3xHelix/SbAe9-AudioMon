@@ -32,6 +32,32 @@ class Rate(unittest.TestCase):
         self.assertEqual(driverstate.output_jack(ds, dsp=False), "headphones")   # still direct
 
 
+class RecordingStartBlank(unittest.TestCase):
+    """Driver 0.15.1 starts every What U Hear and mic recording with 5 ms of
+    exact zeros (the mic had 3 ms before). AudioMon ignores What U Hear for
+    WIRE_GRACE after wiring it, and SILENT needs SILENT_AFTER of quiet: the
+    blank can't be a dropout."""
+
+    def run_detector(self, blank_s, step=0.005, length=3.0):
+        lines = []
+        det = monitor.SilenceDetector(lines.append, lambda: None)
+        t, ready = 100.0, 100.0         # What U Hear wired as playback starts
+        while t < ready + length:
+            wuh = monitor.FLOOR_DB if t - ready < blank_s else -12.0
+            det.update(t, -12.0, wuh, ready, "running")
+            t += step
+        return det, lines
+
+    def test_five_ms_blank_is_not_silent(self):
+        det, lines = self.run_detector(0.005)
+        self.assertEqual((det.count, det.active), (0, False))
+        self.assertEqual(lines, [])
+
+    def test_a_blank_past_the_grace_still_counts(self):
+        """The hold isn't blind: quiet past the grace and SILENT_AFTER is flagged."""
+        det, _ = self.run_detector(monitor.WIRE_GRACE + monitor.SILENT_AFTER + 0.5)
+        self.assertEqual(det.count, 1)
+
 class DirectStreamOnAnAE9(MonitorTest):
     def dsp(self, direct, fmt):
         self.view.driver_state["Direct Mode Switch"] = "on" if direct else "off"

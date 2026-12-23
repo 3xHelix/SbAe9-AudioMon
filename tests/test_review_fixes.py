@@ -121,5 +121,144 @@ class LinkerStops(unittest.TestCase):
         self.assertEqual(ran, [["pw-link", "--disconnect", "7"]])     # what was asked still ran
 
 
+
+def node(nid, name, **props):
+    return {"id": nid, "type": "PipeWire:Interface:Node",
+            "info": {"props": {"node.name": name, **props}, "state": "running"}}
+
+
+def port(pid, nid, name, direction):
+    return {"id": pid, "type": "PipeWire:Interface:Port",
+            "info": {"direction": direction, "props": {"node.id": nid, "port.name": name}}}
+
+
+def link(lid, out_port, in_port):
+    return {"id": lid, "type": "PipeWire:Interface:Link",
+            "info": {"output-port-id": out_port, "input-port-id": in_port}}
+
+
+class FakeGraph:
+    def __init__(self, objects):
+        self.objects = objects
+
+    def snapshot(self):
+        return 1, list(self.objects)
+
+
+GRAPH = [node(1, "alsa_output.ae9"), port(5, 1, "monitor_FL", "output"),
+         node(2, "sbae9-audiomon.ae9.wuh", **{"application.name": core.APP_NAME}),
+         port(10, 2, "input_FL", "input"),
+         node(3, "Firefox"), port(20, 3, "input_FL", "input"),       # an app's own input
+         link(30, 5, 10), link(31, 5, 20)]
+
+
+class LinkerNamesOurPorts(unittest.TestCase):
+    """pw-link names our meter's input port, never a bare id that PipeWire may
+    have handed to another program by the time it runs (0.5.6 review)."""
+
+    def run_linker(self, *calls, graph=GRAPH):
+        ran = []
+
+        def run(cmd, **_):
+            ran.append(cmd)
+            return mock.Mock(returncode=0, stderr="")
+        with mock.patch.object(pipewire, "has_option", return_value=False), \
+                mock.patch.object(pipewire.subprocess, "run", side_effect=run):
+            linker = Linker(FakeGraph(graph))
+            for name, arg in calls:
+                getattr(linker, name)(*arg)
+            linker.stop()
+            linker.thread.join(2)
+        failures = []
+        while not linker.failures.empty():
+            failures.append(linker.failures.get())
+        return ran, failures
+
+    def test_link_and_unlink_by_our_port_name(self):
+        ran, failures = self.run_linker(("link", (5, 10)), ("unlink", (30,)))
+        self.assertEqual(ran, [["pw-link", "5", "sbae9-audiomon.ae9.wuh:input_FL"],
+                               ["pw-link", "--disconnect", "5", "sbae9-audiomon.ae9.wuh:input_FL"]])
+        self.assertEqual(failures, [])
+
+    def test_an_apps_port_is_never_touched(self):
+        """The id now belongs to Firefox's input: refused, and said so."""
+        ran, failures = self.run_linker(("link", (5, 20)), ("unlink", (31,)))
+        self.assertEqual(ran, [])
+        self.assertEqual(len(failures), 2)
+        self.assertIn("not one of our meters' inputs", failures[0])
+        self.assertIn("left alone", failures[1])
+
+    def test_gone_already_is_skipped_quietly(self):
+        ran, failures = self.run_linker(("link", (5, 99)), ("unlink", (98,)))
+        self.assertEqual((ran, failures), ([], []))
+
+    def test_drop_queued_after_a_pipewire_restart(self):
+        import threading
+        import time
+        ran, gate = [], threading.Event()
+
+        def run(cmd, **_):
+            ran.append(cmd)
+            gate.wait(2)            # the first command is still running...
+            return mock.Mock(returncode=0, stderr="")
+        with mock.patch.object(pipewire, "has_option", return_value=False), \
+                mock.patch.object(pipewire.subprocess, "run", side_effect=run):
+            linker = Linker(FakeGraph(GRAPH))
+            linker.link(5, 10)
+            end = time.monotonic() + 2
+            while not ran and time.monotonic() < end:
+                time.sleep(0.01)
+            linker.unlink(30)       # ...while these wait in the queue
+            linker.drop_queued()    # PipeWire restarted
+            linker.link(5, 10)      # asked for after it: runs
+            gate.set()
+            linker.stop()
+            linker.thread.join(3)
+        self.assertEqual(len(ran), 2)
+        self.assertNotIn("--disconnect", ran[1])
+
+
+class GraphStopsWhileStarting(unittest.TestCase):
+    def test_stop_while_pw_dump_starts(self):
+        """stop() between Popen and the graph keeping the process: the new
+        pw-dump is still ended (0.5.6 review)."""
+        import threading
+        Graph = support.REAL["Graph"]
+        ended = threading.Event()
+        proc = mock.Mock()
+        proc.stdout.fileno.return_value = -1
+        proc.terminate.side_effect = ended.set
+        holder = []
+
+        def popen(*a, **k):
+            holder[0].stop()        # lands while pw-dump starts
+            return proc
+
+        def read(fd, n):
+            ended.wait(3)           # pw-dump's output: nothing until it's ended
+            return b""
+        with mock.patch.object(pipewire.threading, "Thread"):
+            g = Graph()
+        holder.append(g)
+        with mock.patch.object(pipewire.subprocess, "Popen", side_effect=popen), \
+                mock.patch.object(pipewire.os, "read", side_effect=read):
+            t = threading.Thread(target=g._run, daemon=True)
+            t.start()
+            t.join(2)
+        self.assertFalse(t.is_alive())
+        self.assertTrue(proc.terminate.called)
+
+
+class SinkStateAfterRebuild(MonitorTest):
+    def test_no_sink_after_a_rebuild_shows_not_found(self):
+        """The old view saw the sink running; the new one finds none and never
+        reports a change, so the status bar must not keep "Running" (0.5.6 review)."""
+        self.pw.add_stream("mpv", "song.flac", -12)
+        self.assertTrue(wait_until(lambda: self.win.state_lbl.text() == "Running"))
+        self.pw.card_present(False)
+        self.win.monitor.rebuild()      # before the old view saw the card go
+        process(500)
+        self.assertEqual(self.win.state_lbl.text(), "Not found")
+
 if __name__ == "__main__":
     unittest.main()
