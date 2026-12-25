@@ -206,6 +206,8 @@ class Linker:
         self.q = queue.Queue()
         self.failures = queue.Queue()
         self.gen = 0                # drop_queued() skips commands queued before it
+        self._queued = set()        # (gen, cmd) queued or running: asked again, it's skipped
+        self._lock = threading.Lock()
         # --wait (PipeWire 1.2+) reports a link that fails after creation; 1.0.x lacks it
         self.wait = ["--wait"] if has_option("pw-link", "--wait") else []
         self.thread = threading.Thread(target=self._run, daemon=True)
@@ -250,6 +252,13 @@ class Linker:
         self._put(["pw-link", "--disconnect", str(link.out_port), target])
 
     def _put(self, cmd):
+        """Queue a command, unless the same one is still waiting or running (a
+        backed-up queue: the wiring pass asks again after 3 s)."""
+        key = (self.gen, tuple(cmd))
+        with self._lock:
+            if key in self._queued:
+                return
+            self._queued.add(key)
         self.q.put((self.gen, cmd))
 
     def drop_queued(self):
@@ -266,14 +275,22 @@ class Linker:
             if item is None:
                 return
             gen, cmd = item
-            if gen != self.gen:
-                continue
             try:
-                r = subprocess.run(cmd, capture_output=True, text=True, timeout=5,
-                                   env=dict(os.environ, LC_ALL="C"))
-                # A port that went away before the link ran (a short desktop sound
-                # ending): nothing to do, the next pass wires whatever is there.
-                if r.returncode and "No such file or directory" not in r.stderr:
-                    self.failures.put(f"{' '.join(cmd)}: {r.stderr.strip() or r.returncode}")
-            except (OSError, subprocess.TimeoutExpired) as e:
-                self.failures.put(f"{' '.join(cmd)}: {e}")
+                if gen == self.gen:
+                    self._exec(cmd)
+            finally:
+                with self._lock:
+                    self._queued.discard((gen, tuple(cmd)))
+
+    def _exec(self, cmd):
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=5,
+                               env=dict(os.environ, LC_ALL="C"))
+            # A port that went away before the link ran (a short desktop sound
+            # ending): nothing to do, the next pass wires whatever is there.
+            # A link that's there already ("File exists"): what was asked for.
+            if r.returncode and not any(ok in r.stderr for ok in
+                                        ("No such file or directory", "File exists")):
+                self.failures.put(f"{' '.join(cmd)}: {r.stderr.strip() or r.returncode}")
+        except (OSError, subprocess.TimeoutExpired) as e:
+            self.failures.put(f"{' '.join(cmd)}: {e}")

@@ -218,6 +218,43 @@ class LinkerNamesOurPorts(unittest.TestCase):
         self.assertEqual(len(ran), 2)
         self.assertNotIn("--disconnect", ran[1])
 
+    def test_same_command_queued_once(self):
+        """A backed-up queue: the wiring pass asks for the same link again
+        after 3 s. It's queued once, not run twice into "File exists"."""
+        import threading
+        import time
+        ran, gate = [], threading.Event()
+
+        def run(cmd, **_):
+            ran.append(cmd)
+            gate.wait(2)
+            return mock.Mock(returncode=0, stderr="")
+        with mock.patch.object(pipewire, "has_option", return_value=False), \
+                mock.patch.object(pipewire.subprocess, "run", side_effect=run):
+            linker = Linker(FakeGraph(GRAPH))
+            linker.unlink(30)           # running, slowly
+            end = time.monotonic() + 2
+            while not ran and time.monotonic() < end:
+                time.sleep(0.01)
+            linker.link(5, 10)
+            linker.link(5, 10)          # asked again while the first waits
+            linker.unlink(30)           # and again while it runs
+            gate.set()
+            linker.stop()
+            linker.thread.join(3)
+        self.assertEqual([c[1] for c in ran], ["--disconnect", "5"])
+
+    def test_link_there_already_is_not_a_failure(self):
+        def run(cmd, **_):
+            return mock.Mock(returncode=1, stderr="failed to link ports: File exists")
+        with mock.patch.object(pipewire, "has_option", return_value=False), \
+                mock.patch.object(pipewire.subprocess, "run", side_effect=run):
+            linker = Linker(FakeGraph(GRAPH))
+            linker.link(5, 10)
+            linker.stop()
+            linker.thread.join(2)
+        self.assertTrue(linker.failures.empty())
+
 
 class GraphStopsWhileStarting(unittest.TestCase):
     def test_stop_while_pw_dump_starts(self):

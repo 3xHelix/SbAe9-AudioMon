@@ -5,6 +5,18 @@ Blaster AE-9. A debugging companion to
 [SbAe9-Drv](https://github.com/3xHelix/SbAe9-Drv) and
 [SbAe9-SBC](https://github.com/3xHelix/SbAe9-SBC).
 
+## 0.5.7 (unreleased)
+
+### Fixed
+
+- After letting go of the card (it stopped answering, or an `ae-reload`
+  started), a Driver Health read that had started just before could still
+  hold the card's control device for a moment. The let-go now waits for it
+  to finish.
+- A backed-up link queue could run the same `pw-link` twice and log a
+  harmless "File exists". The same command is now queued once, and a link
+  that's already there doesn't count as a failure.
+
 ## 0.5.6 (2026-12-25)
 
 ### Added

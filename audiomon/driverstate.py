@@ -357,6 +357,7 @@ class ControlWatcher:
         self.watch = set(watch) | {HEALTH}
         self.error = None
         self._health = None         # (numid, last value) once the control is seen
+        self._health_read = threading.Lock()    # held while _poll_health reads the card
         self.released = False       # let go of the card: it stopped answering, or a reload
         self._reload = False        # ...and it's for an ae9-reload
         self.notice = ReloadNotice()
@@ -390,6 +391,13 @@ class ControlWatcher:
         proc = self._proc
         if proc and proc.poll() is None:
             proc.terminate()
+        self._health_read_done()
+
+    def _health_read_done(self):
+        """Once let go: wait out a health read that started just before, so
+        nothing of ours has the card's control device open after this."""
+        with self._health_read:
+            pass
 
     def _poll_health(self):
         """Read Driver Health every few seconds: its late-reply counters change
@@ -397,10 +405,11 @@ class ControlWatcher:
         cached in the driver (no card I/O), and skipped once the card is let go."""
         while not self._stopping:
             time.sleep(HEALTH_POLL)
-            h, proc = self._health, self._proc
-            if not h or self.released or not proc or proc.poll() is not None:
-                continue
-            value = self._cget(h[0])
+            with self._health_read:
+                h, proc = self._health, self._proc
+                if not h or self.released or not proc or proc.poll() is not None:
+                    continue
+                value = self._cget(h[0])
             if value is not None and value != h[1] and not self.released:
                 self._health = (h[0], value)
                 self._q.put((HEALTH, value))
@@ -450,6 +459,7 @@ class ControlWatcher:
                     LET_GO.update(reload=False, gone=False)
                     self._q.put((ev[2], value))
                     proc.terminate()        # let go of the card's control device
+                    self._health_read_done()
                     break
                 if ev[2] == HEALTH:
                     self._health = (ev[1], value)

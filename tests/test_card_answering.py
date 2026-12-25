@@ -206,6 +206,32 @@ class CardAnswering(unittest.TestCase):
         self.assertEqual(seen[0], ({}, False))
         self.assertEqual(seen[1], ("new watcher released", False))
 
+    def test_let_go_waits_out_a_health_read(self):
+        """A Driver Health read that started just before the let-go is over
+        when the let-go returns: nothing of ours has the card open after it
+        (0.5.6 review)."""
+        self.procs[0] = FakeProc([], block=threading.Event())     # a healthy card
+        started, gate = threading.Event(), threading.Event()
+
+        def cget(_self, numid):
+            started.set()
+            gate.wait(3)            # the read is slow...
+            return "1,2,3"
+        with mock.patch.object(driverstate, "HEALTH_POLL", 0.05), \
+                mock.patch.object(ControlWatcher, "_cget", cget):
+            w = ControlWatcher()
+            self.addCleanup(w.stop)
+            self.assertTrue(wait_for(lambda: self.popen.call_count == 1))
+            w._health = (12, "0")
+            self.assertTrue(started.wait(2))
+            done = threading.Event()
+            threading.Thread(target=lambda: (w._release_for_reload(), done.set()),
+                             daemon=True).start()
+            self.assertFalse(done.wait(0.3))    # ...and the let-go waits for it
+            gate.set()
+            self.assertTrue(done.wait(2))
+            self.assertTrue(w.released)
+
 
 class Notice(unittest.TestCase):
     def setUp(self):

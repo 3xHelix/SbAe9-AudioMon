@@ -15,4 +15,4 @@ Two modes:
 Each meter is a PipeWire capture node created via `pw-record`.
 """
 
-__version__ = "0.5.6"
+__version__ = "0.5.7"
