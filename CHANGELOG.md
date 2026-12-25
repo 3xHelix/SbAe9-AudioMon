@@ -5,7 +5,7 @@ Blaster AE-9. A debugging companion to
 [SbAe9-Drv](https://github.com/3xHelix/SbAe9-Drv) and
 [SbAe9-SBC](https://github.com/3xHelix/SbAe9-SBC).
 
-## 0.5.6 (unreleased)
+## 0.5.6 (2026-12-25)
 
 ### Added
 
