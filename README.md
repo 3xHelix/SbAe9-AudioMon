@@ -13,9 +13,9 @@ changes your audio: it only adds its own meter links and reads the driver's
 controls.
 
 This release pairs with
-[SbAe9-Drv v0.15.0](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.15.0), and is ready for
-driver 0.15.1's command names (`ae-reload`, `ae-ae7-enable`...; the older
-`ae9-*` names still work, and AudioMon names whichever is installed). It
+[SbAe9-Drv v0.15.1](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.15.1) and its
+command names (`ae-reload`, `ae-ae7-enable`...; the older `ae9-*` names
+still work, and AudioMon names whichever is installed). It
 also runs on an AE-7, whose driver support is experimental (see
 [The AE-7](#the-ae-7)), and on the AE-5 and AE-5 Plus (see
 [The AE-5 and AE-5 Plus](#the-ae-5-and-ae-5-plus)). Every name in the window
@@ -433,7 +433,11 @@ Five counters should stay 0 (verb timeouts, lost replies, other-codec
 replies, bad write pointer, BDLs kept): when one rises, the line names it in
 red and the debug log records the change with the driver version. Late
 replies grow with traffic and are information only. The free router slots
-are a trend; under 10 is flagged, and at 0 DSP mode goes silent. A ninth
+are a trend; under 10 is flagged, and at 0 DSP mode goes silent. On the
+AE-9 the driver re-measures them every 30 s; on the AE-7 and AE-5 only a
+debug dump (`sudo ae-full-dump`) does, so the line says "measured only by a
+debug dump" until then and marks the count after it "from the last debug
+dump, may be old" (not flagged). A ninth
 counter, late DAC I2C NACKs (driver 0.12.17 and later), should stay 0 too.
 The tooltip has them all. Drivers before 0.12.11 show "n/a". AudioMon reads the control every few
 seconds (the driver caches it, so the card isn't touched) and stops while the
@@ -526,8 +530,10 @@ AE-7.
 
 *Experimental* ([driver 0.15.0](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.15.0)+).
 The driver runs the AE-5 and AE-5 Plus only when you turn it on
-(`sudo ae9-ae5-enable`, or `sudo ae-ae5-enable` from 0.15.1, then reboot); until then the card stays on the
-kernel's own driver and AudioMon doesn't count it as its card.
+(`sudo ae-ae5-enable`, or `sudo ae9-ae5-enable` before 0.15.1, then reboot); until then the card stays on the
+kernel's own driver, which runs it well, and AudioMon doesn't meter it: it
+shows a notice naming the card and that command (and where the command
+comes from when it isn't installed), with the AE-5's four meters waiting.
 
 On an AE-5 Plus the window, the settings, the meters, their hover text and
 the debug log say "AE-5 Plus" (a plain AE-5: "AE-5"), and you get four
@@ -565,7 +571,7 @@ everything, use the latest
 | The AE-7's Optical Out Mirror state; a stream Direct Mode is switched off under judged as direct | [0.14.1](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.14.1) |
 | The AE-7's native DSD64 (opt-in, `ae7_dsd=1`), named in the Let-idle note and on the status line | [0.14.2](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.14.2) |
 | The AE-5 and AE-5 Plus (experimental) | [0.15.0](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.15.0) |
-| The `ae-*` command names (`ae-reload`, `ae-ae7-enable`...), named when installed; `ae9-*` before | 0.15.1 (not released yet) |
+| The `ae-*` command names (`ae-reload`, `ae-ae7-enable`...), named when installed; `ae9-*` before; the AE-7 / AE-5 router slots read from a debug dump | [0.15.1](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.15.1) |
 
 </details>
 

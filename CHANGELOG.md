@@ -30,6 +30,7 @@ For driver 0.15.1.
   debug dump reads its state (the AE-9 re-measures every 30 s). The status
   bar reads "measured only by a debug dump" until then, and the count after
   it "from the last debug dump, may be old"; a low kept count isn't flagged.
+- README: pairs with driver 0.15.1 (released), with the `ae-*` names first.
 
 ### Fixed (newer PipeWire)
 
