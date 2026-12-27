@@ -101,11 +101,16 @@ class Model:
 #                    driver has no DAC Filter control yet (the control's own
 #                    item names always win: the AE-9's order differs)
 #   lighting         a Lighting page (only the AE-5 / AE-5 Plus: RGB + LED header)
+#   lighting_option  the module option that adds the LED controls where they're
+#                    opt-in (the AE-5's "ae5_led", driver 0.15.1); lighting
+#                    stays False there: read the option, or look for the controls
 #   encoder          an Encoder page (Dolby Digital Live / DTS Connect); the
 #                    plain AE-5 has none, the AE-5 Plus has one
 #   aux_in           an Aux (line) input (the AE-9's)
 #   line_in          a Line-In input
-#   input_select     a Microphone / Line-In combo jack ("Multipurpose Input Select")
+#   input_select     one input with a choice of sources ("Multipurpose Input
+#                    Select": the AE-7's Microphone / Line-In, the AE-5's
+#                    Microphone / Line-In / Front Microphone): read its items
 #   front_mic        a Front Microphone (front-panel audio header)
 #   speaker_setup    Speaker Setup: Bass Redirect, speaker levels and distances
 #   speaker_codes    "ae9": the "Speaker Config" items and values are the AE-9's
@@ -136,7 +141,9 @@ MODELS = {
         "speaker_setup": True, "speaker_codes": "ae9", "dsp_rates": None, "direct_rates": None,
         "direct_channels": None, "mic_rates": None, "whu_rates": None, "formats": None}),
     "ae7": Model("ae7", "AE-7", "Sound Blaster AE-7", "AE7", "ae7", (0x0081,), True,
-                 # driver 0.14.1. Provisional: the driver still calls the AE-7
+                 # driver 0.14.1 (0.15.0 / 0.15.1: no control changes past
+                 # 0.15.0's Line Out Virtualization Switch and Mic Monitor,
+                 # read the controls). Provisional: the driver still calls the AE-7
                  # experimental (ae7=1); untested there: 6-channel What U Hear,
                  # Line-In mode, Line-In Capture Volume, passthrough on a receiver
                  provisional=True, features={
@@ -165,6 +172,8 @@ MODELS = {
         "front_mic": False,
         "speaker_setup": True,            # levels cut only (max 0 dB), distances to 200 cm
                                           # (the AE-9: 500): read the controls' ranges
+        "speaker_codes": "ae9",           # "Speaker Config" items and values are the AE-9's
+                                          # (the driver's source, 0.15.0)
         "dsp_rates": (44100, 48000, 88200, 96000),   # 48 kHz only at the driver's test levels
         "direct_rates": (44100, 48000, 88200, 96000, 192000, 384000),   # no 176.4
         "direct_channels": 2,             # driver 0.14.1: a 6-channel open is refused while
@@ -181,7 +190,9 @@ MODELS = {
                  # via `sudo ae-ae5-enable`). Supported from kit 0.7.6: only a
                  # driver that runs the AE-5 binds it (older ones never do), so
                  # nothing changes before that. Provisional. Facts from SBAE9 and
-                 # snapshots of an AE-5 Plus on rc1 (testing.ae5). One model for
+                 # snapshots of an AE-5 Plus on rc1 and 0.15.1-rc2 (testing.ae5);
+                 # 0.15.1: Line-In, the input choice, the front header and the
+                 # LEDs (opt-in); Headphone Profile card-tested by ear. One model for
                  # both cards: Card.name / Card.short follow the PCI subsystem
                  provisional=True, pci_devices=(0x0012,), features={
         "names": _AE5_NAMES, "shorts": _AE5_SHORTS,
@@ -192,9 +203,20 @@ MODELS = {
                                           # "Optical Out Mirror Switch" as the AE-7's
         "dac_filters": 3,
         "dac_filter_names": ("Fast Roll Off", "Slow Roll Off", "Minimum Phase"),
-        "lighting": False,                # not on our driver yet (the ca0132 row has it)
+        "lighting": False,                # off by default: driver 0.15.1 has it opt-in
+        "lighting_option": "ae5_led",     # module option: with it on the card has "AE-5
+                                          # On-Card LEDs" (bytes: R G B for LEDs 0-4, LED 0
+                                          # farthest from the bracket), "LED Switch" and
+                                          # "LED Brightness" (0-100), all CARD controls
         "encoder": True,                  # Dolby / DTS in software over optical out (SBAE9)
-        "aux_in": False, "line_in": False, "input_select": False, "front_mic": False,
+        "aux_in": False,
+        "line_in": True,                  # driver 0.15.1 (card-tested): "Line-In Capture
+                                          # Volume"; 0.15.0 has none of these three, read
+                                          # the controls
+        "input_select": True,             # "Multipurpose Input Select": Microphone /
+                                          # Line-In / Front Microphone
+        "front_mic": True,                # the front-panel header, and its read-only
+                                          # "Front Panel Headphone Plugged"
         "speaker_setup": True,            # levels -12..0 dB, distances to 200 cm, as the AE-7
         "speaker_codes": "ae9",           # "Speaker Config" items and values are the AE-9's
         "dsp_rates": (44100, 48000, 88200, 96000),
@@ -608,8 +630,8 @@ AE5_PCI = (CREATIVE, 0x0012, CREATIVE, (0x0051, 0x0191))   # the last: AE-5, AE-
 AE5_ENABLE = "sudo ae9-ae5-enable"               # then reboot
 AE5_STATUS = "ae9-ae5-enable --status"
 AE5_WAITING = {
-    "kernel": ("The AE-5 is on the kernel's own driver: the driver's experimental "
-               "AE-5 support is off.", AE5_ENABLE, True),
+    "kernel": ("The AE-5 is on the kernel's own driver, which runs it well; the "
+               "driver's experimental AE-5 support is off.", AE5_ENABLE, True),
     "unbound": ("Enabling the AE-5's experimental support isn't finished: no driver "
                 "runs the card.", AE5_STATUS, False),
 }

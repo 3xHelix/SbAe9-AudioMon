@@ -10,7 +10,7 @@
   "dac_start_skip": "Y",
   "debug": "0",
   "dma_pad": "-1",
-  "hp_custom": "DT990=Beyerdynamic DT 990 Pro;DT880=Beyerdynamic DT 880 Pro;MDRV700=Sony MDR-V700;",
+  "hp_custom": "",
   "hu_auto_switch": "N",
   "mic_boost_30": "N",
   "mmio_log": "0",

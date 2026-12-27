@@ -219,6 +219,37 @@
   "value": false
  },
  {
+  "name": "Multipurpose Input Select",
+  "type": 3,
+  "count": 1,
+  "min": 0,
+  "max": 2,
+  "items": [
+   "Microphone",
+   "Line-In",
+   "Front Microphone"
+  ],
+  "writable": true,
+  "inactive": false,
+  "value": 0
+ },
+ {
+  "name": "Line-In Capture Volume",
+  "type": 2,
+  "count": 1,
+  "min": 0,
+  "max": 99,
+  "items": [],
+  "writable": true,
+  "inactive": false,
+  "value": 90,
+  "db": [
+   -90.0,
+   1.0,
+   true
+  ]
+ },
+ {
   "name": "Line Out Virtualization Switch",
   "type": 1,
   "count": 1,
@@ -274,7 +305,7 @@
   "value": false
  },
  {
-  "name": "Card Headphone Headset-out Plugged",
+  "name": "Card Headphone Plugged",
   "type": 1,
   "count": 1,
   "min": 0,
@@ -294,6 +325,17 @@
   "writable": false,
   "inactive": false,
   "value": true
+ },
+ {
+  "name": "Front Panel Headphone Plugged",
+  "type": 1,
+  "count": 1,
+  "min": 0,
+  "max": 1,
+  "items": [],
+  "writable": false,
+  "inactive": false,
+  "value": false
  },
  {
   "name": "Mic Gain Capture Volume",

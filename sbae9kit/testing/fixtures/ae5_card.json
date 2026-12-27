@@ -2,8 +2,8 @@
  "card_id": "AE5",
  "driver": "snd-hda-codec-creative-ae9",
  "longname": "Creative Labs Sound BlasterX AE-5 Plus at 0xfc504000 irq 44",
- "version": "0.15.0-rc1",
- "srcversion": "0644B9DF954214BEFEFEC64",
+ "version": "0.15.1",
+ "srcversion": "BA215FA53835E7043A7C622",
  "params": {
   "acm_heartbeat_ms": "500",
   "ae5": "1",
@@ -11,7 +11,9 @@
   "ae7_dsd": "N",
   "bus_reset": "-1",
   "cap_bits": "24",
+  "dac_lock_wait_ms": "1000",
   "dac_start_skip": "Y",
+  "dac_start_win": "Y",
   "debug": "0",
   "dma_pad": "-1",
   "hp_custom": "",
@@ -84,5 +86,5 @@
    "subdevices_avail": "1"
   }
  },
- "build": "0.15.0-rc1 (e00ad74, unreleased)"
+ "build": "0.15.1 (release module sha256 0750c937...cde35; controls: rc2 6e776c1b + 0.15.1's renames)"
 }

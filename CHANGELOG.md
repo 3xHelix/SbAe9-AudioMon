@@ -43,6 +43,12 @@ For driver 0.15.1.
   ending) held the link queue for 5 s and logged a failure: 2 s at most
   now, and quiet, like a port that's gone.
 
+### Changed (kit)
+
+- SbAe9-Kit 0.9.0, for driver 0.15.1: the AE-5's stock-driver sentence says
+  the kernel's driver runs it well, and the AE-5 test fake matches 0.15.1
+  (79 controls, "Card Headphone Plugged"). Nothing AudioMon reads changes.
+
 ## 0.5.7 (2026-12-26)
 
 ### Fixed

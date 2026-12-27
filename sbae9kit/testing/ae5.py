@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
-"""The AE-5 / AE-5 Plus on our driver, for tests (kit 0.7.3; 0.7.5: rc1).
+"""The AE-5 / AE-5 Plus on our driver, for tests (kit 0.7.3; 0.7.5: rc1;
+0.9.0: driver 0.15.1).
 
 The driver runs the AE-5 from 0.15.0, opt-in (ae5=1); boards.MODELS["ae5"]
 is supported (kit 0.7.6) and provisional. Show the card's own name:
@@ -7,8 +8,20 @@ Card.name / Card.short ("Sound BlasterX AE-5 Plus" / "AE-5 Plus" on an AE-5
 Plus). Snapshots of an AE-5 Plus on driver
 0.15.0-rc1 (e00ad74, 2026-12-20; tools/snapshot_card.py --card AE5):
 
-    fixtures/ae5_controls.json    CONTROLS: all 76 mixer controls, idle, DSP
-                                  mode, SBX off (FakeAe5Mixer())
+    fixtures/ae5_controls.json    CONTROLS: all 79 mixer controls, idle, DSP
+                                  mode, SBX off (FakeAe5Mixer()). Driver
+                                  0.15.1 (kit 0.9.0): rc1's 76 plus three
+                                  from 0.15.1-rc2 (6e776c1b, 2026-12-25):
+                                  "Multipurpose Input Select" (Microphone /
+                                  Line-In / Front Microphone), "Line-In
+                                  Capture Volume" (0-99, -90 dB + 1 dB steps,
+                                  mute) and the read-only "Front Panel
+                                  Headphone Plugged". The state stays rc1's
+                                  (rc2's snapshot was taken in Direct Mode).
+                                  0.15.1 renames "Card Headphone Headset-out
+                                  Plugged" to "Card Headphone Plugged"
+                                  (Creative's "Headphone Jack"); no other
+                                  changes (SBAE9, from the release branch)
     fixtures/pw_ae5_live.json     LIVE: PipeWire with the AE-5's profile set
                                   (creative-ae5.conf): the device and its four
                                   nodes, Analog Out (hw:AE5,0), Optical Out
@@ -18,6 +31,17 @@ Plus). Snapshots of an AE-5 Plus on driver
                                   (an earlier build, ae5-port 6999f7d): its
                                   generic "stereo-fallback" sink and source
     fixtures/ae5_card.json        card_info(): driver, module options, PCMs
+                                  (0.15.1-rc2's, hp_custom cleared, with the
+                                  release's version and srcversion; name a
+                                  0.15.1 build by its sha256, the srcversion
+                                  doesn't tell them apart)
+
+The LEDs (driver 0.15.1): with the module option ae5_led=1 (default 0) the
+driver adds three CARD controls, LED_CONTROLS: "AE-5 On-Card LEDs" (bytes,
+R G B for LEDs 0-4, LED 0 farthest from the bracket), "LED Switch" and
+"LED Brightness" (0-100). led=True adds them (controls(), FakeAe5Mixer,
+card_info()); card_info() also carries 0.15.1's two new options, ae5_led and
+ae5_led_global (0-31, debug), which rc2's snapshot predates.
 
 The controls are the AE-9's driver's, without the head unit (PCM Bit Depth,
 Head Unit Display / Auto Switch / jacks / Phantom Power), plus Headphone
@@ -43,7 +67,8 @@ FIXTURES = os.path.join(HERE, "fixtures")
 CONTROLS = "ae5_controls.json"
 LIVE = "pw_ae5_live.json"
 FALLBACK = "pw_ae5_fallback.json"
-BUILD = "0.15.0-rc1 e00ad74"   # the driver build CONTROLS and LIVE come from
+BUILD = "0.15.1"              # CONTROLS: rc2 6e776c1b with the release's rename (LIVE: 0.15.0-rc1 e00ad74;
+                               # rc2 has the same PipeWire nodes)
 NAME, PLUS_NAME = "Sound BlasterX AE-5", "Sound BlasterX AE-5 Plus"
 
 SINK = "alsa_output.pci-0000_05_00.0.analog-stereo"            # hw:AE5,0
@@ -59,22 +84,78 @@ def _load(name):
         return json.load(f)
 
 
-def controls(plus=True):
+# ae5_led=1's controls (driver 0.15.1; SBAE9, from the source and a card run
+# on 2026-12-26): added right after "Line Out Virtualization Switch" (numids
+# 17-19), so Card Answering, Driver Health and the rest move up by three. Start
+# values as read after load: LEDs all 0, the switch on, brightness 100;
+# nothing reaches the LEDs until a control is written
+IFACE_CARD = 0
+LED_AFTER = "Line Out Virtualization Switch"
+LED_CONTROLS = (
+    {"name": "AE-5 On-Card LEDs", "type": 4, "count": 15, "min": 0, "max": 0, "items": [],
+     "writable": True, "inactive": False, "value": [0] * 15, "iface": IFACE_CARD},
+    {"name": "LED Switch", "type": 1, "count": 1, "min": 0, "max": 1, "items": [],
+     "writable": True, "inactive": False, "value": True, "iface": IFACE_CARD},
+    {"name": "LED Brightness", "type": 2, "count": 1, "min": 0, "max": 100, "items": [],
+     "writable": True, "inactive": False, "value": 100, "iface": IFACE_CARD},
+)
+LED_OPTION = "ae5_led"   # boards.MODELS["ae5"].features["lighting_option"]
+
+# driver= "0.15.0": the AE-5 as the released 0.15.0 has it (rc1's controls and
+# options), for an app's test of a card without 0.15.1's inputs
+DRIVERS = ("0.15.0", "0.15.1")
+NEW_IN_0_15_1 = ("Multipurpose Input Select", "Line-In Capture Volume",
+                 "Front Panel Headphone Plugged")
+RENAMED_IN_0_15_1 = {"Card Headphone Plugged": "Card Headphone Headset-out Plugged"}
+OPTIONS_NEW_IN_0_15_1 = ("ae5_led", "ae5_led_global", "dac_lock_wait_ms", "dac_start_win")
+
+
+def _driver(driver, led):
+    if driver not in DRIVERS:
+        raise ValueError(f"driver {driver!r}: one of {DRIVERS}")
+    if led and driver == "0.15.0":
+        raise ValueError("the LEDs are new in driver 0.15.1")
+
+
+def controls(plus=True, led=False, driver="0.15.1"):
     """The control specs (FakeMixer's spec=). `plus`: Card Model reads
-    "Sound BlasterX AE-5 Plus" (the snapshot's card), else "... AE-5"."""
+    "Sound BlasterX AE-5 Plus" (the snapshot's card), else "... AE-5".
+    `led`: the driver loaded with ae5_led=1 (LED_CONTROLS added).
+    `driver`: "0.15.0" for the released 0.15.0's 76 (no 0.15.1 inputs, the
+    old jack name)."""
     from .mixer import load_controls
+    _driver(driver, led)
     specs = load_controls(CONTROLS)
+    if driver == "0.15.0":
+        specs = [s for s in specs if s["name"] not in NEW_IN_0_15_1]
+        for s in specs:
+            s["name"] = RENAMED_IN_0_15_1.get(s["name"], s["name"])
     if not plus:
         for s in specs:
             if s["name"] == "Card Model":
                 s["items"] = [NAME]
+    if led:
+        at = next(i for i, s in enumerate(specs) if s["name"] == LED_AFTER) + 1
+        specs[at:at] = json.loads(json.dumps(LED_CONTROLS))
     return specs
 
 
-def card_info():
+RELEASE_SHA256 = "0750c93714662655d614669af7f12547dda5142d20bea29d7ea4c0c9b49cde35"   # 0.15.1's module
+
+
+def card_info(led=False, driver="0.15.1"):
     """The snapshot's driver facts: {"card_id", "driver", "longname",
-    "version", "srcversion", "params", "pcms", "build"}."""
-    return _load("ae5_card.json")
+    "version", "srcversion", "params", "pcms", "build"}. `led`: ae5_led=1
+    (params "ae5_led" "Y", else "N"). `driver`: "0.15.0": its version and
+    its 24 options (srcversion None: not recorded)."""
+    _driver(driver, led)
+    info = _load("ae5_card.json")
+    params = dict(info["params"], ae5_led="Y" if led else "N", ae5_led_global="31")
+    if driver == "0.15.0":
+        params = {k: v for k, v in params.items() if k not in OPTIONS_NEW_IN_0_15_1}
+        info.update(version="0.15.0", srcversion=None, build="0.15.0")
+    info["params"] = dict(sorted(params.items()))
+    return info
 
 
 def __getattr__(name):
@@ -84,10 +165,11 @@ def __getattr__(name):
     from .mixer import FakeMixer
 
     class FakeAe5Mixer(FakeMixer):
-        """FakeMixer with the AE-5's controls (CONTROLS). `plus`: as controls()."""
+        """FakeMixer with the AE-5's controls (CONTROLS). `plus`, `led`,
+        `driver`: as controls()."""
 
-        def __init__(self, idx=0, plus=True, **kw):
-            super().__init__(idx, spec=controls(plus), **kw)
+        def __init__(self, idx=0, plus=True, led=False, driver="0.15.1", **kw):
+            super().__init__(idx, spec=controls(plus, led, driver), **kw)
 
     globals()["FakeAe5Mixer"] = FakeAe5Mixer
     return FakeAe5Mixer

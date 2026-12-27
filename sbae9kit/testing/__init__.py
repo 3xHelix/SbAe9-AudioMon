@@ -298,4 +298,5 @@ DRIVER_VERSION = "0.14.2"   # the driver the live fixtures (LIVE_*) match
 # fake's EQ rule follows 0.14.0 on (FakeMixer eq_alone).
 # Checked against 0.15.0-rc1 (2026-12-20, unreleased): the same 76 controls,
 # types, ranges and items (the real card lists that Channel Map first), so
-# not swapped; re-snapshot on the released 0.15.0.
+# not swapped. The released 0.15.0 and 0.15.1 have no AE-9 control changes
+# (the driver's git, via SBAE9), so the 0.14.2 snapshot stands.
