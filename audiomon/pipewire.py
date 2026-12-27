@@ -73,7 +73,9 @@ class Graph:
                 buf += utf8.decode(chunk)
                 pos = 0
                 while True:
-                    while pos < len(buf) and buf[pos].isspace():
+                    # newer pw-dump (PipeWire master, 2026) puts a "," line
+                    # between updates: a separator, not part of either
+                    while pos < len(buf) and (buf[pos].isspace() or buf[pos] == ","):
                         pos += 1
                     if pos >= len(buf):
                         break
@@ -116,7 +118,8 @@ class Snapshot:
         for o in objects:
             t = o.get("type", "")
             info = o.get("info") or {}
-            props = info.get("props") or {}
+            # newer pw-dump writes an empty string as null: treat it as unset
+            props = {k: v for k, v in (info.get("props") or {}).items() if v is not None}
             if t.endswith(":Node"):
                 name = props.get("node.name", "")
                 self.nodes[o["id"]] = SimpleNamespace(
@@ -282,9 +285,15 @@ class Linker:
                 with self._lock:
                     self._queued.discard((gen, tuple(cmd)))
 
+    WAIT_TIMEOUT = 2.0      # a link made with --wait is there in milliseconds
+
     def _exec(self, cmd):
+        # pw-link --wait waits for a port that's missing: one that went away
+        # (a short desktop sound ending) would hold the queue until the timeout
+        waits = "--wait" in cmd
         try:
-            r = subprocess.run(cmd, capture_output=True, text=True, timeout=5,
+            r = subprocess.run(cmd, capture_output=True, text=True,
+                               timeout=self.WAIT_TIMEOUT if waits else 5,
                                env=dict(os.environ, LC_ALL="C"))
             # A port that went away before the link ran (a short desktop sound
             # ending): nothing to do, the next pass wires whatever is there.
@@ -292,5 +301,8 @@ class Linker:
             if r.returncode and not any(ok in r.stderr for ok in
                                         ("No such file or directory", "File exists")):
                 self.failures.put(f"{' '.join(cmd)}: {r.stderr.strip() or r.returncode}")
-        except (OSError, subprocess.TimeoutExpired) as e:
+        except subprocess.TimeoutExpired as e:
+            if not waits:           # --wait timing out: the port went away, like ENOENT
+                self.failures.put(f"{' '.join(cmd)}: {e}")
+        except OSError as e:
             self.failures.put(f"{' '.join(cmd)}: {e}")

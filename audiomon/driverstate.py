@@ -134,23 +134,34 @@ def parse_health(value):
     return vals[:len(HEALTH_FIELDS)] if len(vals) >= HEALTH_MIN else None
 
 
-def health_problems(vals):
+def health_problems(vals, live_slots=True):
     """[(short text, count)] for the counters that should stay 0 and don't,
-    plus the free router slots when they run low."""
+    plus the free router slots when they run low. `live_slots`: the driver
+    re-measures the slots (the AE-9, every 30 s); on the AE-7 / AE-5 only a
+    debug dump does, so a low count there may be old and isn't flagged."""
     out = [(f[0], v) for f, v in zip(HEALTH_FIELDS, vals) if f[2] and v > 0]
-    if 0 <= vals[7] < SLOTS_LOW:
+    if live_slots and 0 <= vals[7] < SLOTS_LOW:
         out.append(("free router slots", vals[7]))
     return out
 
 
-def health_text(vals):
+def slots_text(value, live_slots=True):
+    """The free router slots as shown: the AE-7 / AE-5 measure them only when
+    a debug dump reads the driver's state, and keep that count (driver 0.15.1)."""
+    if live_slots:
+        return "not measured yet" if value < 0 else str(value)
+    return ("measured only by a debug dump" if value < 0
+            else f"{value} (from the last debug dump, may be old)")
+
+
+def health_text(vals, live_slots=True):
     """(the health line, a problem?) for the counters, or n/a without them."""
     if vals is None:
         return "Driver health: n/a", False
-    problems = health_problems(vals)
+    problems = health_problems(vals, live_slots)
     head = (" · ".join(f"{n} {t}" if t != "free router slots" else f"{n} free router slots (low)"
                        for t, n in problems) if problems else "OK")
-    slots = "not measured yet" if vals[7] < 0 else str(vals[7])
+    slots = slots_text(vals[7], live_slots)
     return (f"Driver health: {head} · late replies {vals[5]} (max {vals[6]} µs) · "
             f"free router slots {slots}"), bool(problems)
 

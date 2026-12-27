@@ -5,6 +5,43 @@ Blaster AE-9. A debugging companion to
 [SbAe9-Drv](https://github.com/3xHelix/SbAe9-Drv) and
 [SbAe9-SBC](https://github.com/3xHelix/SbAe9-SBC).
 
+## 0.5.8 (unreleased)
+
+For driver 0.15.1.
+
+### Added
+
+- An AE-5 / AE-5 Plus on the kernel's own driver gets a notice like the
+  AE-7's: "Sound BlasterX AE-5 Plus found. The AE-5 is on the kernel's own
+  driver…", that AudioMon meters it only on SbAe9-Drv, and the command that
+  turns the driver's AE-5 support on (`sudo ae-ae5-enable`, or
+  `ae9-ae5-enable` before driver 0.15.1), then reboot. When neither is
+  installed, it says where the command comes from. Only with a driver that
+  can run the AE-5 (its `ae5` option, 0.15.0+). Before, AudioMon showed six
+  "not found" meters and no reason.
+
+### Changed
+
+- With no card on the driver but an AE-7 / AE-5 waiting on another driver,
+  the meters are that card's, by its name ("AE-5 Plus Output", "AE-5 Plus
+  Mic / Aux"), not the AE-9's six with a Head Unit, Optical In and Rear RCA
+  In.
+- Free router slots on the AE-7 / AE-5: the driver measures them only when a
+  debug dump reads its state (the AE-9 re-measures every 30 s). The status
+  bar reads "measured only by a debug dump" until then, and the count after
+  it "from the last debug dump, may be old"; a low kept count isn't flagged.
+
+### Fixed (newer PipeWire)
+
+- PipeWire's next `pw-dump` (on its master branch) puts a `,` line between
+  updates: read as a separator, instead of logging each update as
+  unreadable.
+- It also writes an empty string as `null`: read as unset, so a node's name
+  can't come out as None.
+- `pw-link --wait` for a port that went away (a short desktop sound
+  ending) held the link queue for 5 s and logged a failure: 2 s at most
+  now, and quiet, like a port that's gone.
+
 ## 0.5.7 (2026-12-26)
 
 ### Fixed

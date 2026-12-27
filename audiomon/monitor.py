@@ -108,9 +108,20 @@ FIXED_TAPS = (
 TAP_PCMS = {"optical_out": f"{ae9.OPTICAL_OUT[1]}p", "mic": "0c", "optical": "1c", "rear_rca": "3c"}
 
 
+# The meters an opt-in card the driver doesn't run yet would have (card_waiting):
+# its PCMs can't be read, so by model. The AE-9 is never waiting.
+WAITING_TAPS = {"ae7": ("monitor", "optical_out", "wuh", "mic"),
+                "ae5": ("monitor", "optical_out", "wuh", "mic")}
+
+
 def card_taps(card=None):
     """FIXED_TAPS for `card` (an sbae9kit Card, or None when none is detected:
-    all of them, as before detection), titled with its model ("AE-7 Output")."""
+    all of them, as before detection), titled with its model ("AE-7 Output").
+    With none detected but an AE-7 / AE-5 on another driver (card_waiting),
+    that card's meters, by its name."""
+    waiting = card_waiting() if card is None else None
+    if waiting:
+        model, short, _ = waiting_card(waiting[0])
     out = []
     for key, title, node_name, gated in FIXED_TAPS:
         if card is not None:
@@ -119,10 +130,43 @@ def card_taps(card=None):
             title = title.replace("AE-9", card.short, 1)
             if key == "mic" and not card.has("head_unit"):
                 title = title.replace("Head Unit ", "", 1)
+        elif waiting:
+            if key not in WAITING_TAPS[waiting[0]]:
+                continue
+            title = title.replace("AE-9", short, 1)
+            if key == "mic" and not model.has("head_unit"):
+                title = title.replace("Head Unit ", "", 1)
         else:
             title = title.replace("AE-9", core.NO_CARD, 1)
         out.append((key, title, node_name, gated))
     return tuple(out)
+
+
+def card_waiting():
+    """(model key, state) for an AE-7 / AE-5 the driver doesn't run (the
+    kit's waiting(): "kernel", "parked", "unbound"), or None. The AE-5 only
+    with a driver that can run it (its ae5 option, 0.15.0+)."""
+    state = ae9.ae7_waiting()
+    if state:
+        return "ae7", state
+    if ae9.module_param("ae5") is not None:
+        state = ae9.waiting("ae5")
+        if state:
+            return "ae5", state
+    return None
+
+
+def waiting_card(key):
+    """(model, short name, name) of the waiting card: the AE-5 Plus's by its
+    PCI subsystem when the kernel's driver runs it, else the model's."""
+    model = ae9.boards.MODELS[key]
+    try:
+        for c in ae9.boards.find_cards(drivers=(ae9.boards.AE, ae9.boards.CA0132)):
+            if c.key == key:
+                return model, c.short, c.name
+    except (OSError, ValueError):
+        pass
+    return model, model.short, model.name
 
 
 # On screen each meter shows a short name (and its state); where it is, jack by
@@ -306,9 +350,24 @@ def ae7_notice(waiting):
     """What to do about an AE-7 the driver doesn't run (ae9.ae7_waiting()):
     the kit's sentence and command (by the installed name: ae-ae7-enable from
     driver 0.15.1), shared with SbAe9-SBC."""
-    sentence, command, reboot = ae9.waiting_info("ae7", waiting)
-    return (f"Sound Blaster AE-7 found. {sentence} Run in a terminal: {command}"
-            + (", then reboot." if reboot else "."))
+    return waiting_notice("ae7", waiting)
+
+
+def waiting_notice(key, state):
+    """What to do about an AE-7 / AE-5 the driver doesn't run (card_waiting()):
+    the kit's sentence and command by the installed name, shared with
+    SbAe9-SBC. The AE-5 also says AudioMon meters it only on SbAe9-Drv (the
+    kernel's driver runs it well), and where the command comes from when it
+    isn't installed."""
+    sentence, command, reboot = ae9.waiting_info(key, state)
+    _, short, name = waiting_card(key)
+    text = f"{name} found. {sentence}"
+    if key == "ae5" and state == "kernel":
+        text += f" AudioMon meters the {short} only on SbAe9-Drv."
+    text += f" Run in a terminal: {command}" + (", then reboot." if reboot else ".")
+    if key == "ae5" and not ae9.driver_tool(key + "-enable"):
+        text += " (The command comes with SbAe9-Drv 0.15.0 or later: its package, or scripts/ in its source.)"
+    return text
 
 
 class AE9View(QWidget):
@@ -368,6 +427,9 @@ class AE9View(QWidget):
         self.card_sig = core.card_signature()     # first: a redetect in between costs a rebuild, not a stale view
         self.card = core.card()
         self.short = self.card.short if self.card else core.NO_CARD
+        # the driver re-measures the free router slots only on the AE-9; on the
+        # AE-7 / AE-5 a debug dump does (driver 0.15.1)
+        self.slots_live = self.card is None or self.card.key == "ae9"
         self.taps = card_taps(self.card)
         self.dsp_rates = (self.card and self.card.model.features.get("dsp_rates")) or (48000, 96000)
         # Direct Mode's most channels (the AE-7: stereo); None: any the stream has
@@ -431,9 +493,9 @@ class AE9View(QWidget):
         self.log(f"SbAe9-AudioMon {__version__} {self.short} mode started (let the {self.short} idle: "
                  f"{'on' if self.let_idle else 'off'}, always capture inputs: "
                  f"{'on' if self.always_capture else 'off'}) | {core.driver_info()}")
-        waiting = ae9.ae7_waiting() if self.card is None else None
+        waiting = card_waiting() if self.card is None else None
         if waiting:
-            text = ae7_notice(waiting)
+            text = waiting_notice(*waiting)
             self.card_notice.setText(text)
             self.card_notice.setToolTip(text)
             self.card_notice.show()
@@ -728,13 +790,13 @@ class AE9View(QWidget):
                 if f[2] and b > a:
                     self.log(f"Driver health: {f[0]} {a} → {b} (should stay 0) | {core.driver_info()}")
             low = driverstate.SLOTS_LOW
-            if 0 <= vals[7] < low <= old[7] or (0 <= vals[7] < low and old[7] < 0):
+            if self.slots_live and (0 <= vals[7] < low <= old[7] or (0 <= vals[7] < low and old[7] < 0)):
                 self.log(f"Driver health: free router slots down to {vals[7]} "
                          f"(DSP mode goes silent at 0)")
         self._show_health()
 
     def _show_health(self):
-        text, problem = driverstate.health_text(self.health)
+        text, problem = driverstate.health_text(self.health, self.slots_live)
         self.health_lbl.setText(text)
         self.health_lbl.setObjectName("healthProblem" if problem else "hint")
         self.health_lbl.style().unpolish(self.health_lbl)
@@ -743,6 +805,8 @@ class AE9View(QWidget):
             tip = "The driver's health counters (\"Driver Health\" control, driver 0.12.11+)."
         else:
             vals = list(self.health) + ["n/a"] * (len(driverstate.HEALTH_FIELDS) - len(self.health))
+            if not self.slots_live and isinstance(vals[7], int):
+                vals[7] = driverstate.slots_text(vals[7], False)
             tip = "\n".join(f"{f[1]}: {v}" for f, v in zip(driverstate.HEALTH_FIELDS, vals))
             tip += ("\n\nThe first five (and the DAC I2C NACKs) should stay 0. "
                     f"Read with amixer -c {core.card_id()}, never written.")
