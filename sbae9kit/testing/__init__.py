@@ -160,6 +160,22 @@ USB_CARD = ("C920", "HD Pro Webcam C920", "HD Pro Webcam C920 at usb-0000:13:00.
             None, "snd-usb-audio", ("0c",))
 
 
+def fake_hw_params(root, card_id="AE9", pcm="pcm0p", fmt="S32_LE", rate=48000, channels=2,
+                   period=1024, buffer=4096):
+    """A PCM opened (or closed, fmt=None) in a fake_sound_tree(): its
+    /proc/asound/<id>/<pcm>/sub0/hw_params as the kernel writes it, for
+    ae9.pcm_stream() / pcm_format() / pcm_open_at() (kit 0.9.1). A DSD
+    stream: fmt="DSD_U32_BE", rate=88200 (DSD64)."""
+    sub0 = os.path.join(root, "proc", "asound", card_id, pcm, "sub0")
+    os.makedirs(sub0, exist_ok=True)
+    text = "closed\n" if fmt is None else (
+        f"access: RW_INTERLEAVED\nformat: {fmt}\nsubformat: STD\nchannels: {channels}\n"
+        f"rate: {rate} ({rate}/1)\nperiod_size: {period}\nbuffer_size: {buffer}\n")
+    with open(os.path.join(sub0, "hw_params"), "w") as f:
+        f.write(text)
+    return text
+
+
 def fake_sound_tree(root, cards=(AE9_CARD,), point=True):
     """A fake /sys/class/sound and /proc/asound under `root`, one entry per card
     (cards[i] is card i; None leaves a gap). A card's optional 7th field is

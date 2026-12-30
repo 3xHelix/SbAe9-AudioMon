@@ -101,6 +101,9 @@ class FakePipeWire:
         self._idle_since = {}
         self._card_nodes = []
         self._card_devices = []
+        self._card_args = (what_u_hear, optical, rear_rca)
+        self._other_cards = []        # add_card_objects()' objects, for restart()
+        self.restarts = 0
         if card:
             self.card_present(True, what_u_hear, optical, rear_rca)
 
@@ -142,6 +145,7 @@ class FakePipeWire:
             snapshot = json.load(f)
         if rear_rca is None:
             rear_rca = self.rear_rca
+        self._card_args = (what_u_hear, optical, rear_rca)
         if not self.live:
             self._legacy_card(snapshot, what_u_hear, optical, rear_rca)
             self._bump()
@@ -159,16 +163,17 @@ class FakePipeWire:
                 self._card_devices.append(did)
         for o in nodes:
             props = dict(o["info"]["props"])
+            params = o["info"].get("params")    # the snapshot's formats, rates, volumes (kit 0.9.1)
             if props.get("media.class") == "Audio/Sink":
                 if ae9.output_kind(props) == "optical_out" and not self.optical_out:
                     continue
-                self._add_card_node(props, "sink")
+                self._add_card_node(props, "sink", params)
             elif want.get(ae9.input_kind(props), True):
-                self._add_card_node(props, "source")
+                self._add_card_node(props, "source", params)
         self._bump()
 
-    def _add_card_node(self, props, kind):
-        nid = self._node(props)
+    def _add_card_node(self, props, kind, params=None):
+        nid = self._node(props, params=params)
         self._card_nodes.append(nid)
         if kind == "sink":
             for ch in ("FL", "FR"):
@@ -206,9 +211,13 @@ class FakePipeWire:
         """Add another card's pw-dump objects (devices and nodes, e.g.
         testing.ca0132.pw_objects() or hdmi_objects()): sinks get playback
         and monitor ports, sources capture ports. A node keeps its "params"
-        (EnumFormat, PortConfig, Props: kit 0.7.4). Not touched by
-        card_present(), which is the AE-9's (its nodes have no params).
-        Returns {node.name: id}."""
+        (EnumFormat, PortConfig, Props: kit 0.7.4), as the AE-9's do from kit
+        0.9.1. Not touched by card_present(), which is the AE-9's; restart()
+        brings them back with new ids. Returns {node.name: id}."""
+        self._other_cards.append(json.loads(json.dumps(objects)))
+        return self._add_objects(objects)
+
+    def _add_objects(self, objects):
         out = {}
         for o in objects:
             if o.get("type") == "PipeWire:Interface:Device":
@@ -241,6 +250,31 @@ class FakePipeWire:
         self.streams[nid] = level_db
         self._bump()
         return nid
+
+    def restart(self):
+        """PipeWire restarts (systemctl --user restart pipewire, or a crash):
+        every node, port and link goes and comes back with NEW ids (PipeWire
+        doesn't reuse them), as one change. The cards come back as they were;
+        app streams reconnect to the AE-9 sink at their levels; captures
+        (pw-record, capture_node()) and links made by hand are gone, so an
+        app has to start its own again (kit 0.9.1). .restarts counts them."""
+        streams = [(self.props(nid).get("application.name"), self.props(nid).get("media.name"), db)
+                   for nid, db in self.streams.items()]
+        present = bool(self._card_nodes)
+        for oid in [oid for oid, o in self.objects.items() if o["type"].endswith("Node")]:
+            self._remove_node(oid)
+        self.objects = {oid: o for oid, o in self.objects.items()
+                        if not o["type"].endswith(("Device", "Link", "Port"))}
+        self.streams, self._idle_since = {}, {}
+        self._card_nodes, self._card_devices = [], []
+        if present:
+            self.card_present(True, *self._card_args)
+        for objects in self._other_cards:
+            self._add_objects(objects)
+        for app, media, db in streams:
+            self.add_stream(app, media, db)
+        self.restarts += 1
+        self._bump()
 
     def stop_stream(self, nid):
         self.streams.pop(nid, None)

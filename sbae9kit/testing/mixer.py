@@ -48,6 +48,61 @@ SPEAKER_PREFIXES = ("Speaker Config", "Bass Redirect ", "Speaker Level ", "Speak
                     "Headphone Profile")
 EFFECT_PREFIXES = ("FX ", "Scout Mode ")
 
+# What a write does to other controls (kit 0.9.1), from the released driver
+# 0.15.1 (creative_ae9_fx.c, fx_put(), fx_scout(), hp_virt_put(); the AE-5
+# and AE-7 share it). With driver_rules on:
+#  - "EQ Preset" copies its curve into the pre-gain and the ten bands
+#    (EQ_PRESETS, 0.1 dB, shown in whole dB as the driver rounds them) and
+#    sends a VALUE event for every other DSP control, even when the item is
+#    the same one again (the driver reports a change for every preset write).
+#  - "Scout Mode Switch" on saves Smart Volume (switch, level, mode), the EQ
+#    Switch and the EQ values, then sets Smart Volume on at 90 in mode 0, the
+#    EQ on with EQ_SCOUT; off puts the saved ones back. Then the same events.
+#  - "Headphone Virtualization Switch" stays on where the board can't turn it
+#    off (the AE-5 and AE-7: hp_virt_off=False): a write of off changes
+#    nothing and a VALUE event makes mixers snap back.
+# Always, as the kernel does: a write to a read-only control fails with EPERM,
+# and a write that changes nothing sends no event.
+EQ_PRESET = "EQ Preset"
+EQ_SWITCH = "EQ Switch"
+EQ_VALUES = ("EQ Pre-gain Volume", "EQ 31Hz Volume", "EQ 62Hz Volume", "EQ 125Hz Volume",
+             "EQ 250Hz Volume", "EQ 500Hz Volume", "EQ 1kHz Volume", "EQ 2kHz Volume",
+             "EQ 4kHz Volume", "EQ 8kHz Volume", "EQ 16kHz Volume")
+EQ_PRESETS = {    # 0.1 dB: pre-gain, 31 Hz ... 16 kHz
+    "Acoustic": (0, 0, 0, 20, 0, 0, 25, 20, 20, 20, 30),
+    "Cinema": (0, 0, 0, 0, 0, 20, 30, 0, 0, 10, 10),
+    "Classical": (0, 0, 0, 15, 20, 10, 30, 10, 0, 30, 30),
+    "Concert": (0, 0, 0, 0, 0, 0, 0, 0, -10, 30, -50),
+    "Country": (0, 0, 0, 0, 0, 20, 25, 25, 20, 30, 30),
+    "Dance": (0, 0, 0, 10, 15, 5, 15, 20, 10, 25, 25),
+    "Flat": (0,) * 11,
+    "Gaming": (0, 0, 0, 30, -20, 0, 30, 0, 0, 30, 20),
+    "Hip Hop": (0, 0, 0, 20, 25, 15, 25, 0, -25, -10, -15),
+    "Jazz": (0, 0, 0, 0, 25, 25, 30, 10, 10, 30, 30),
+    "Night": (0, 0, 0, 0, 0, 0, 0, 0, -10, 30, -50),
+    "Pop": (-10, 17, 26, 21, 27, 7, 34, 12, 56, 60, 52),
+    "R&B": (0, 0, 0, 0, -15, 25, 15, 20, 0, 20, 10),
+    "Rock": (0, 0, 0, 20, 10, 0, 30, 10, -10, 30, 30),
+    "Stadium": (0, 39, 57, 43, 30, 36, 35, 33, 40, 60, 68),
+    "Vocal": (0, 0, 0, -15, -5, 30, 30, 30, 0, 0, 10),
+    "Project CARS": (0,) * 11, "Racing": (0,) * 11, "Rocket League": (0,) * 11,
+    "RPG": (0,) * 11,
+}
+EQ_SCOUT = (0, 20, 30, 30, -20, -20, 0, 30, 40, 30, 20)
+SMART_VOLUME = ("FX Smart Volume Switch", "FX Smart Volume Volume", "FX Smart Volume Mode")
+SCOUT_SMART_VOLUME = (True, 90, 0)
+HP_VIRT = "Headphone Virtualization Switch"
+HU_OUTPUT = "Head Unit Output"            # Speakers / Headphones
+HU_AUTO = "Head Unit Auto Switch"
+HU_PHONES = "Head Unit 3.5mm Phones Plugged"
+
+
+def eq_step(tenths):
+    """A 0.1 dB EQ value as the band control shows it (0-24, 12 = 0 dB): whole
+    dB, halves away from zero, as the driver's DIV_ROUND_CLOSEST."""
+    db = (abs(tenths) + 5) // 10
+    return 12 + (db if tenths >= 0 else -db)
+
 
 def dsp_stage(name):
     """Which stage of the rule gates a control: "sbx" (Direct Mode off),
@@ -67,7 +122,8 @@ class FakeMixer:
     .writes; FakeMixer.last is the newest one (apps make their own)."""
     last = None
 
-    def __init__(self, idx=0, spec=None, driver_rules=None, live=True, eq_alone=True):
+    def __init__(self, idx=0, spec=None, driver_rules=None, live=True, eq_alone=True,
+                 hp_virt_off=True):
         """`live`: the whole card as the driver has it today (LIVE_CONTROLS),
         the default from kit 0.6.0; False for the 0.6.8 snapshot (CONTROLS).
         `driver_rules`:
@@ -75,10 +131,14 @@ class FakeMixer:
         on by default with `live` (driver 0.12.13 on has the rule), off
         otherwise (driver 0.6.8 never greyed anything out). `eq_alone`: the
         EQ works with SBX off unless Scout Mode is on (driver 0.14.0 on);
-        False for the older rule (EQ only with SBX on)."""
+        False for the older rule (EQ only with SBX on). `hp_virt_off`: the
+        board can turn Headphone Virtualization off (the AE-9); False for the
+        AE-5 and AE-7, where it stays on (kit 0.9.1)."""
         self.card_index = idx
         self.driver_rules = live if driver_rules is None else driver_rules
         self.eq_alone = eq_alone
+        self.hp_virt_off = hp_virt_off
+        self._scout_saved = None   # what Scout Mode on put aside (kit 0.9.1)
         # values: {name: value} of the controls in .controls; extra_values:
         # {numid: value} of the others that share a name (see mixer.by_name)
         self.by_numid, self.values, self.extra_values = {}, {}, {}
@@ -136,6 +196,8 @@ class FakeMixer:
 
     def _writable(self, c):
         self._live()
+        if not c.writable:   # as the kernel: a read-only control refuses (kit 0.9.1)
+            raise alsa.AlsaError(errno.EPERM, f"write {c.name}")
         if not self.answering:
             raise alsa.AlsaError(errno.ENODEV, f"write {c.name}")
 
@@ -184,12 +246,27 @@ class FakeMixer:
         if isinstance(self._value(c), (list, tuple)):
             value = [value] * len(self._value(c))               # every channel, as the real one
         if self.controls[name] is not c:   # a same-name extra: no driver rules apply
-            self.extra_values[c.numid] = value
-            self._event(c.numid, alsa.EVENT_MASK_VALUE)
+            if self.extra_values[c.numid] != value:
+                self.extra_values[c.numid] = value
+                self._event(c.numid, alsa.EVENT_MASK_VALUE)
             return
+        self._put(name, value)
+
+    def _put(self, name, value):
+        """A write that reached the driver: its rules, then the value."""
+        c = self.controls[name]
         if self.driver_rules and name == SBX and self._direct() and bool(value) != bool(self.values[name]):
             self._event(c.numid, alsa.EVENT_MASK_VALUE)   # locked: refused, mixers snap back
             return
+        if self.driver_rules and name == HP_VIRT and not self.hp_virt_off:
+            if not value:
+                self._event(c.numid, alsa.EVENT_MASK_VALUE)   # stays on: mixers snap back
+            return
+        if self.driver_rules and name == EQ_PRESET:
+            self._store(name, value)            # a change every time, as the driver says
+            return
+        if value == self.values[name]:
+            return                              # no change: the kernel sends no event
         self._store(name, value)
 
     def get_iec958(self, key):
@@ -202,6 +279,8 @@ class FakeMixer:
         status = bytes(status)[:24]
         self.writes.append((c.name, status))
         value = status + bytes(self._value(c))[len(status):]
+        if value == bytes(self._value(c)):
+            return                              # no change: no event
         if self.controls[c.name] is c:
             self._store(c.name, value)
         else:
@@ -229,6 +308,8 @@ class FakeMixer:
             raise ValueError(f"{c.name}: {len(data)} bytes, the control holds {c.count}")
         self.writes.append((c.name, data))
         value = list(data) + list(self._value(c))[len(data):]
+        if value == list(self._value(c)):
+            return                              # no change: no event
         if self.controls[c.name] is c:
             self._store(c.name, value)
         else:
@@ -323,8 +404,58 @@ class FakeMixer:
     def _store(self, name, value):
         self.values[name] = value
         self._event(self.controls[name].numid, alsa.EVENT_MASK_VALUE)
-        if self.driver_rules and name in (DIRECT, SBX, SCOUT):
+        if not self.driver_rules:
+            return
+        if name == EQ_PRESET:
+            self._preset(value)
+        elif name == SCOUT:
+            self._scout(bool(value))
+        if name in (DIRECT, SBX, SCOUT):
             self.apply_driver_rules()
+        if name in (EQ_PRESET, SCOUT):
+            self._notify_others(name)
+
+    def _eq_values(self):
+        return [self.values[n] for n in EQ_VALUES if n in self.values]
+
+    def _set_eq(self, steps):
+        for n, v in zip(EQ_VALUES, steps):
+            if n in self.values:
+                self.values[n] = v
+
+    def _preset(self, index):
+        """EQ Preset's curve into the pre-gain and the bands (by item name, so
+        an older driver's order works too; an unknown name changes none)."""
+        items = self.controls[EQ_PRESET].items
+        curve = EQ_PRESETS.get(items[index]) if 0 <= index < len(items) else None
+        if curve:
+            self._set_eq(eq_step(t) for t in curve)
+
+    def _scout(self, on):
+        if on:
+            self._scout_saved = ([self.values.get(n) for n in SMART_VOLUME],
+                                 self.values.get(EQ_SWITCH), self._eq_values())
+            for n, v in zip(SMART_VOLUME, SCOUT_SMART_VOLUME):
+                if n in self.values:
+                    self.values[n] = v
+            if EQ_SWITCH in self.values:
+                self.values[EQ_SWITCH] = True
+            self._set_eq(eq_step(t) for t in EQ_SCOUT)
+        elif self._scout_saved:
+            sv, eq_on, eq = self._scout_saved
+            for n, v in zip(SMART_VOLUME, sv):
+                if n in self.values:
+                    self.values[n] = v
+            if EQ_SWITCH in self.values:
+                self.values[EQ_SWITCH] = eq_on
+            self._set_eq(eq)
+            self._scout_saved = None
+
+    def _notify_others(self, name):
+        """A VALUE event for every other DSP control (fx_notify_others)."""
+        for c in sorted(self.controls.values(), key=lambda c: c.numid):
+            if c.name != name and (c.name == DIRECT or dsp_stage(c.name)):
+                self._event(c.numid, alsa.EVENT_MASK_VALUE)
 
     def _direct(self):
         return bool(self.values.get(DIRECT, False))
@@ -363,14 +494,28 @@ class FakeMixer:
         self.external(DIRECT, True)
 
     def external(self, name, value):
-        """A change made outside the app (head-unit knob, alsamixer, the driver)."""
+        """A change made outside the app (head-unit knob, alsamixer, the
+        driver). Read-only controls too (a plug, Driver Health). The driver's
+        rules apply as to an app's write; no change sends no event."""
         c = self.controls[name]
         if c.type == alsa.TYPE_ENUMERATED and isinstance(value, str):
             value = c.items.index(value)
-        if self.driver_rules and name == SBX and self._direct() and bool(value) != bool(self.values[name]):
-            self._event(c.numid, alsa.EVENT_MASK_VALUE)   # locked, as for an app's write
+        self._put(name, value)
+
+    def plug(self, name=HU_PHONES, plugged=True):
+        """A jack's plug going in (or out, plugged=False), as the card reports
+        it: the read-only plug control changes. On the head unit's 3.5 mm
+        headphone jack, with "Head Unit Auto Switch" on, the driver then
+        switches "Head Unit Output" to the headphones (back to the speakers
+        on unplugging), as it does once the plug has held still (kit 0.9.1)."""
+        if bool(self.values[name]) == bool(plugged):
             return
-        self._store(name, value)
+        self._store(name, bool(plugged))
+        if (self.driver_rules and name == HU_PHONES and self.values.get(HU_AUTO)
+                and HU_OUTPUT in self.values):
+            want = 1 if plugged else 0
+            if self.values[HU_OUTPUT] != want:
+                self._store(HU_OUTPUT, want)
 
     def set_inactive(self, name, inactive=True):
         """The driver greys a control out (or back in), e.g. the effects with

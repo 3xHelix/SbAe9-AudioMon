@@ -169,6 +169,7 @@ def __getattr__(name):
         `driver`: as controls()."""
 
         def __init__(self, idx=0, plus=True, led=False, driver="0.15.1", **kw):
+            kw.setdefault("hp_virt_off", False)   # the AE-5 can't turn it off (kit 0.9.1)
             super().__init__(idx, spec=controls(plus, led, driver), **kw)
 
     globals()["FakeAe5Mixer"] = FakeAe5Mixer
