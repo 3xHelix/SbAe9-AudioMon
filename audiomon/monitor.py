@@ -202,7 +202,8 @@ DETAILS_AE7 = {
     "monitor": "What PipeWire sends to the AE-7's main output (hw:AE7,0).",
     "optical_out": "What PipeWire sends to the separate optical output (hw:AE7,4: "
                    "alsa_output.pci-….optical_out, \"AE-7 Optical Out\", driver 0.14+). Its own stream, "
-                   "44.1-96 kHz, stereo, no SBX or EQ; silent while Direct Mode plays 44.1 or 88.2 kHz. "
+                   "44.1-96 kHz, stereo, no SBX or EQ; on drivers before 0.15.2, silent while Direct Mode "
+                   "plays 44.1 or 88.2 kHz (0.15.2 keeps it playing). "
                    "While nothing plays to it, the optical jack is silent on driver 0.14.0; from 0.14.1 "
                    "it carries the DSP's mix (Optical Out Mirror on) or stays silent (mirror off). "
                    "Either way this meter reads silence.",

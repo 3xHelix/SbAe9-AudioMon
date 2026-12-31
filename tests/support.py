@@ -157,21 +157,6 @@ def kit_run(**answer):
         run=mock.Mock(**answer), SubprocessError=subprocess.SubprocessError))
 
 
-def _respawning(fake, app_name):
-    """The kit's fake meter, plus what capture.Capture does when pw-record
-    exits (PipeWire restarted: its node is gone): start it again, so a new
-    node with the same name turns up (FakePipeWire.restart())."""
-
-    class Capture(fake):
-        def take(self):
-            if self.nid not in self._pw.objects:
-                self.nid = self._pw.capture_node(self.node_name, self.label, self._names,
-                                                 self.passive, app_name)
-            return super().take()
-
-    return Capture
-
-
 def sound_tree(*cards):
     """Point the kit's card detection at fake cards (testing.AE9_CARD, ...;
     none at all for no card). reset() puts the AE-9 back, and no Card Model."""
@@ -243,8 +228,8 @@ def setup(offscreen=True, time_scale=0.06, quiet=True):
     REAL.setdefault("Graph", pipewire.Graph)
     pipewire.Graph = current
     pipewire.Linker = lambda graph=None: _FakeLinker(current)
-    capture.Capture = _respawning(testing.make_fake_capture(current, core.CHANNEL_MAPS, core.RATE,
-                                                            app_name=core.APP_NAME), core.APP_NAME)
+    # reconnects after FakePipeWire.restart(), as pw-record under capture.Capture does (kit 0.9.2)
+    capture.Capture = testing.make_fake_capture(current, core.CHANNEL_MAPS, core.RATE, app_name=core.APP_NAME)
     core.driver_info = lambda: FAKE_DRIVER
     from sbae9kit import boards
     REAL.setdefault("read_card_model", boards.read_card_model)   # amixer, for its own tests

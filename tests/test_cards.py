@@ -116,6 +116,7 @@ class Tooltips(unittest.TestCase):
             self.assertNotIn("hw:AE9", text, key)
         self.assertIn("hw:AE7,4", monitor.details("optical_out", card))
         self.assertIn("44.1 or 88.2 kHz", monitor.details("optical_out", card))
+        self.assertIn("0.15.2 keeps it playing", monitor.details("optical_out", card))
         self.assertIn("44.1-96 kHz", monitor.details("optical_out", card))     # no 192 on the AE-7
         self.assertIn("Multipurpose Input Select", monitor.details("mic", card))
         self.assertIn("hw:AE7,2", monitor.details("wuh", card))

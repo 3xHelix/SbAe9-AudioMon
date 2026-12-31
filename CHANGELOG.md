@@ -7,19 +7,35 @@ Blaster AE-9. A debugging companion to
 
 ## 0.5.9 (unreleased)
 
+For driver 0.15.2.
+
+### Added
+
+- Driver 0.15.2 keeps an AE-7 / AE-5 on the kernel's driver while its
+  support is on but the DSP firmware isn't installed. AudioMon's notice now
+  says so and gives the firmware command (`sudo ae-get-firmware <Creative's
+  AE-9 installer .exe>`, then reboot), instead of saying the support is
+  off (kit 0.9.2's "firmware" state).
+
+### Changed
+
+- The AE-7 Optical Out tooltip: silent while Direct Mode plays 44.1 or
+  88.2 kHz only before driver 0.15.2, which keeps it playing.
+
 ### Fixed
 
 - The AE-5's "where the command comes from" note (when `ae-ae5-enable`
   isn't installed) now shows only when its support is off, not next to
-  another command, such as driver 0.15.2's firmware step (kit 0.9.2's
-  "firmware" state, coming).
+  the firmware command.
 
 ### Tests
 
 - A real PipeWire restart on the kit's fake: every id changes, the meters'
   nodes and links go, and the app stream comes back by itself. AudioMon
   rewires the same meters to the new ids, once each, and links nothing else.
-  The test harness starts a meter's capture again as `pw-record` does.
+  The same on the kit's live AE-7 (driver 0.15.1 snapshot), which is also
+  found and metered by its own four nodes.
+- The "firmware" state for the AE-7 and the AE-5 on the kit's fakes.
 - The notices take `which=` for the driver's commands, and tests that
   answered `shutil.which` or `subprocess.run` for the whole process now
   answer them in the kit's module only (`support.kit_which`,
@@ -29,6 +45,9 @@ Blaster AE-9. A debugging companion to
 
 - SbAe9-Kit 0.9.1: PCM and DSD helpers, the fake PipeWire's `restart()`,
   and a stricter fake card. Nothing AudioMon reads changes.
+- SbAe9-Kit 0.9.2: the live AE-7 fake, the "firmware" waiting state, and
+  fake meters that reconnect after a PipeWire restart (the test harness's
+  own stand-in for that is gone).
 
 ## 0.5.8 (2026-12-27)
 
