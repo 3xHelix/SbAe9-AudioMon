@@ -1,13 +1,22 @@
 {
- "version": "0.14.2",
- "srcversion": "4796E606C80F859F42EFFB4",
+ "card_id": "AE9",
+ "driver": "snd-hda-codec-creative-ae9",
+ "longname": "Creative Labs Sound Blaster AE-9 at 0xfbf04000 irq 44",
+ "version": "0.15.2",
+ "srcversion": "25D7EAAF02FF28CDFF26F2F",
+ "build": "0.15.2 (tag v0.15.2's code; snapshot 2026-12-30, idle, DSP mode)",
  "params": {
   "acm_heartbeat_ms": "500",
-  "ae7": "0",
+  "ae5": "1",
+  "ae5_led": "N",
+  "ae5_led_global": "31",
+  "ae7": "1",
   "ae7_dsd": "N",
   "bus_reset": "-1",
   "cap_bits": "24",
+  "dac_lock_wait_ms": "1000",
   "dac_start_skip": "Y",
+  "dac_start_win": "Y",
   "debug": "0",
   "dma_pad": "-1",
   "hp_custom": "",
@@ -90,7 +99,7 @@
    "class": "0",
    "subclass": "0",
    "subdevices_count": "1",
-   "subdevices_avail": "1"
+   "subdevices_avail": "0"
   },
   "pcm4p": {
    "card": "3",

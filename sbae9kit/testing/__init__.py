@@ -323,7 +323,13 @@ def card_info():
         return json.load(f)
 
 
-DRIVER_VERSION = "0.14.2"   # the driver the live fixtures (LIVE_*) match
+DRIVER_VERSION = "0.15.2"   # the driver the live fixtures (LIVE_*) match
+# Kit 0.9.3: ae9_card.json and pw_ae9_live.json re-snapshotted on the released
+# 0.15.2 (2026-12-30, idle, DSP mode; the Rear RCA node, which an app's level
+# meter had open, set back to suspended without its running-only props, and the
+# meter's links dropped). Its controls are the 0.14.2 snapshot's exactly (names,
+# types, ranges, items, dB scales); only the card's state differed (Master,
+# which head unit jack was plugged), so ae9_controls_live.json stays as it was.
 # Re-snapshotted on the released 0.14.2 (kit 0.8.2, 2026-12-21), with the
 # card's dB scales. Before that: taken on 0.13.1 and checked against 0.14.1
 # (2026-12-15): the same
@@ -333,4 +339,4 @@ DRIVER_VERSION = "0.14.2"   # the driver the live fixtures (LIVE_*) match
 # Checked against 0.15.0-rc1 (2026-12-20, unreleased): the same 76 controls,
 # types, ranges and items (the real card lists that Channel Map first), so
 # not swapped. The released 0.15.0 and 0.15.1 have no AE-9 control changes
-# (the driver's git, via SBAE9), so the 0.14.2 snapshot stands.
+# (the driver's git, via SBAE9), so the 0.14.2 snapshot stands (and on 0.15.2).

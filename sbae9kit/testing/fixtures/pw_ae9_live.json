@@ -1,6 +1,6 @@
 [
  {
-  "id": 53,
+  "id": 43,
   "type": "PipeWire:Interface:Device",
   "version": 3,
   "permissions": [
@@ -22,6 +22,7 @@
     "alsa.long_card_name": "Creative Labs Sound Blaster AE-9 at 0xfbf04000 irq 44",
     "api.acp.auto-port": false,
     "api.acp.auto-profile": false,
+    "api.acp.pro-channels": 2,
     "api.alsa.card": 3,
     "api.alsa.card.longname": "Creative Labs Sound Blaster AE-9 at 0xfbf04000 irq 44",
     "api.alsa.card.name": "Sound Blaster AE-9",
@@ -30,7 +31,7 @@
     "api.alsa.use-acp": true,
     "api.dbus.ReserveDevice1": "Audio3",
     "api.dbus.ReserveDevice1.Priority": -20,
-    "client.id": 52,
+    "client.id": 42,
     "device.api": "alsa",
     "device.bus": "pci",
     "device.bus-path": "pci-0000:06:00.0",
@@ -39,7 +40,7 @@
     "device.icon-name": "audio-card-analog-pci",
     "device.name": "alsa_card.pci-0000_06_00.0",
     "device.nick": "Sound Blaster AE-9",
-    "device.plugged.usec": 14065732831,
+    "device.plugged.usec": 18082347,
     "device.product.id": "0x0010",
     "device.product.name": "Sound Blaster AE-9",
     "device.profile-set": "creative-ae9.conf",
@@ -51,9 +52,9 @@
     "device.vendor.name": "Creative Labs",
     "factory.id": 15,
     "media.class": "Audio/Device",
-    "object.id": 53,
+    "object.id": 43,
     "object.path": "alsa:acp:AE9",
-    "object.serial": 55,
+    "object.serial": 69,
     "spa.object.id": 8
    },
    "params": {
@@ -83,7 +84,7 @@
         [
          2,
          3,
-         4,
+         7,
          5
         ]
        ],
@@ -92,7 +93,7 @@
         2,
         "card.profile.devices",
         [
-         0,
+         6,
          1
         ]
        ]
@@ -119,7 +120,7 @@
         1,
         "card.profile.devices",
         [
-         0
+         6
         ]
        ]
       ]
@@ -137,7 +138,7 @@
         2,
         "card.profile.devices",
         [
-         0,
+         6,
          1
         ]
        ]
@@ -158,7 +159,7 @@
         [
          2,
          3,
-         7,
+         4,
          5
         ]
        ],
@@ -167,7 +168,7 @@
         2,
         "card.profile.devices",
         [
-         6,
+         0,
          1
         ]
        ]
@@ -194,7 +195,7 @@
         1,
         "card.profile.devices",
         [
-         6
+         0
         ]
        ]
       ]
@@ -212,7 +213,7 @@
         2,
         "card.profile.devices",
         [
-         6,
+         0,
          1
         ]
        ]
@@ -233,7 +234,7 @@
         [
          2,
          3,
-         4,
+         7,
          5
         ]
        ]
@@ -286,7 +287,7 @@
         [
          2,
          3,
-         4,
+         7,
          5
         ]
        ],
@@ -295,7 +296,7 @@
         2,
         "card.profile.devices",
         [
-         0,
+         6,
          1
         ]
        ]
@@ -319,12 +320,12 @@
        "0"
       ],
       "profiles": [
-       1,
-       4,
-       3,
        6,
-       2,
-       5
+       4,
+       5,
+       3,
+       1,
+       2
       ],
       "devices": [
        0,
@@ -346,11 +347,11 @@
        "1"
       ],
       "profiles": [
-       1,
        4,
-       7,
+       5,
+       1,
        2,
-       5
+       7
       ],
       "devices": [
        2
@@ -358,58 +359,6 @@
      }
     ],
     "Route": [
-     {
-      "index": 0,
-      "direction": "Output",
-      "name": "analog-output",
-      "description": "Analog Output",
-      "priority": 9900,
-      "available": "unknown",
-      "info": [
-       4,
-       "port.type",
-       "analog",
-       "card.profile.port",
-       "0",
-       "route.hw-mute",
-       "true",
-       "route.hw-volume",
-       "true"
-      ],
-      "profiles": [
-       1,
-       4,
-       3,
-       6,
-       2,
-       5
-      ],
-      "device": 0,
-      "props": {
-       "mute": false,
-       "channelVolumes": [
-        0.0158,
-        0.0158
-       ],
-       "volumeBase": 1.0,
-       "volumeStep": 1.5e-05,
-       "channelMap": [
-        "FL",
-        "FR"
-       ],
-       "softVolumes": [
-        1.0,
-        1.0
-       ],
-       "latencyOffsetNsec": 0
-      },
-      "devices": [
-       0,
-       6
-      ],
-      "profile": 1,
-      "save": false
-     },
      {
       "index": 1,
       "direction": "Input",
@@ -429,11 +378,11 @@
        "true"
       ],
       "profiles": [
-       1,
        4,
-       7,
+       5,
+       1,
        2,
-       5
+       7
       ],
       "device": 2,
       "props": {
@@ -459,13 +408,65 @@
       ],
       "profile": 1,
       "save": false
+     },
+     {
+      "index": 0,
+      "direction": "Output",
+      "name": "analog-output",
+      "description": "Analog Output",
+      "priority": 9900,
+      "available": "unknown",
+      "info": [
+       4,
+       "port.type",
+       "analog",
+       "card.profile.port",
+       "0",
+       "route.hw-mute",
+       "true",
+       "route.hw-volume",
+       "true"
+      ],
+      "profiles": [
+       6,
+       4,
+       5,
+       3,
+       1,
+       2
+      ],
+      "device": 6,
+      "props": {
+       "mute": false,
+       "channelVolumes": [
+        0.019952,
+        0.019952
+       ],
+       "volumeBase": 1.0,
+       "volumeStep": 1.5e-05,
+       "channelMap": [
+        "FL",
+        "FR"
+       ],
+       "softVolumes": [
+        1.0,
+        1.0
+       ],
+       "latencyOffsetNsec": 0
+      },
+      "devices": [
+       0,
+       6
+      ],
+      "profile": 1,
+      "save": true
      }
     ]
    }
   }
  },
  {
-  "id": 67,
+  "id": 57,
   "type": "PipeWire:Interface:Node",
   "version": 3,
   "permissions": [
@@ -504,20 +505,20 @@
     "alsa.sync.id": "00000000:00000000:00000000:00000000",
     "api.alsa.card.longname": "Creative Labs Sound Blaster AE-9 at 0xfbf04000 irq 44",
     "api.alsa.card.name": "Sound Blaster AE-9",
-    "api.alsa.headroom": 256,
+    "api.alsa.headroom": 64,
     "api.alsa.path": "hw:3,0",
     "api.alsa.pcm.card": 3,
     "api.alsa.pcm.stream": "playback",
     "audio.channels": 2,
     "audio.position": "[ FL, FR ]",
-    "card.profile.device": 0,
+    "card.profile.device": 6,
     "client.id": 34,
     "clock.quantum-limit": 8192,
     "device.api": "alsa",
     "device.bus": "pci",
     "device.class": "sound",
     "device.icon-name": "audio-card-analog",
-    "device.id": 53,
+    "device.id": 43,
     "device.profile.description": "Analog Stereo",
     "device.profile.name": "analog-stereo",
     "device.routes": 1,
@@ -531,9 +532,9 @@
     "node.name": "alsa_output.pci-0000_06_00.0.analog-stereo",
     "node.nick": "AE-9 Analog Out",
     "node.pause-on-idle": false,
-    "object.id": 67,
-    "object.path": "alsa:acp:AE9:0:playback",
-    "object.serial": 70,
+    "object.id": 57,
+    "object.path": "alsa:acp:AE9:6:playback",
+    "object.serial": 83,
     "port.group": "playback",
     "priority.driver": 1009,
     "priority.session": 1009
@@ -546,14 +547,30 @@
       "format": "S32LE",
       "rate": {
        "default": 48000,
-       "min": 48000,
-       "max": 96000
+       "min": 44100,
+       "max": 384000
       },
       "channels": 2,
       "position": [
        "FL",
        "FR"
       ]
+     },
+     {
+      "mediaType": "audio",
+      "mediaSubtype": "dsd",
+      "bitorder": "msb",
+      "interleave": 4,
+      "rate": {
+       "default": 384000,
+       "min": 352800,
+       "max": 1536000
+      },
+      "channels": {
+       "default": 6,
+       "min": 2,
+       "max": 6
+      }
      }
     ],
     "PropInfo": [
@@ -1052,8 +1069,8 @@
       "volume": 1.0,
       "mute": false,
       "channelVolumes": [
-       0.0158,
-       0.0158
+       0.019952,
+       0.019952
       ],
       "channelMap": [
        "FL",
@@ -1135,7 +1152,7 @@
        "api.alsa.period-num",
        0,
        "api.alsa.headroom",
-       256,
+       64,
        "api.alsa.start-delay",
        0,
        "api.alsa.disable-mmap",
@@ -1206,8 +1223,8 @@
       "direction": "Input",
       "minQuantum": 1.0,
       "maxQuantum": 1.0,
-      "minRate": 0,
-      "maxRate": 0,
+      "minRate": 64,
+      "maxRate": 64,
       "minNs": 0,
       "maxNs": 0
      },
@@ -1233,7 +1250,7 @@
   }
  },
  {
-  "id": 68,
+  "id": 58,
   "type": "PipeWire:Interface:Node",
   "version": 3,
   "permissions": [
@@ -1285,7 +1302,7 @@
     "device.bus": "pci",
     "device.class": "sound",
     "device.icon-name": "audio-card-analog",
-    "device.id": 53,
+    "device.id": 43,
     "device.profile.description": "Optical Out",
     "device.profile.name": "optical_out",
     "device.routes": 0,
@@ -1299,9 +1316,9 @@
     "node.name": "alsa_output.pci-0000_06_00.0.optical_out",
     "node.nick": "AE-9 Optical Out",
     "node.pause-on-idle": false,
-    "object.id": 68,
+    "object.id": 58,
     "object.path": "alsa:acp:AE9:1:playback",
-    "object.serial": 71,
+    "object.serial": 84,
     "port.group": "playback",
     "priority.driver": 680,
     "priority.session": 680
@@ -2005,7 +2022,7 @@
   }
  },
  {
-  "id": 69,
+  "id": 59,
   "type": "PipeWire:Interface:Node",
   "version": 3,
   "permissions": [
@@ -2057,7 +2074,7 @@
     "device.bus": "pci",
     "device.class": "sound",
     "device.icon-name": "audio-card-analog",
-    "device.id": 53,
+    "device.id": 43,
     "device.profile.description": "Analog Stereo",
     "device.profile.name": "analog-stereo",
     "device.routes": 1,
@@ -2071,9 +2088,9 @@
     "node.name": "alsa_input.pci-0000_06_00.0.analog-stereo",
     "node.nick": "AE-9 Head Unit Mic / Aux",
     "node.pause-on-idle": false,
-    "object.id": 69,
+    "object.id": 59,
     "object.path": "alsa:acp:AE9:2:capture",
-    "object.serial": 72,
+    "object.serial": 85,
     "port.group": "capture",
     "priority.driver": 2009,
     "priority.session": 2009
@@ -2751,8 +2768,8 @@
       "direction": "Output",
       "minQuantum": 1.0,
       "maxQuantum": 1.0,
-      "minRate": 0,
-      "maxRate": 0,
+      "minRate": 32,
+      "maxRate": 32,
       "minNs": 0,
       "maxNs": 0
      }
@@ -2769,7 +2786,7 @@
   }
  },
  {
-  "id": 70,
+  "id": 60,
   "type": "PipeWire:Interface:Node",
   "version": 3,
   "permissions": [
@@ -2820,7 +2837,7 @@
     "device.bus": "pci",
     "device.class": "sound",
     "device.icon-name": "audio-card-analog",
-    "device.id": 53,
+    "device.id": 43,
     "device.profile.description": "Rear RCA In",
     "device.profile.name": "rear_rca",
     "device.routes": 0,
@@ -2834,9 +2851,9 @@
     "node.name": "alsa_input.pci-0000_06_00.0.rear_rca",
     "node.nick": "AE-9 Rear RCA In",
     "node.pause-on-idle": false,
-    "object.id": 70,
+    "object.id": 60,
     "object.path": "alsa:acp:AE9:3:capture",
-    "object.serial": 73,
+    "object.serial": 86,
     "port.group": "capture",
     "priority.driver": 1696,
     "priority.session": 1696
@@ -3464,7 +3481,19 @@
       ]
      }
     ],
-    "Format": [],
+    "Format": [
+     {
+      "mediaType": "audio",
+      "mediaSubtype": "raw",
+      "format": "S32LE",
+      "rate": 48000,
+      "channels": 2,
+      "position": [
+       "FL",
+       "FR"
+      ]
+     }
+    ],
     "EnumPortConfig": [
      {
       "direction": "Output",
@@ -3518,8 +3547,8 @@
       "direction": "Output",
       "minQuantum": 1.0,
       "maxQuantum": 1.0,
-      "minRate": 0,
-      "maxRate": 0,
+      "minRate": 32,
+      "maxRate": 32,
       "minNs": 0,
       "maxNs": 0
      }
@@ -3531,12 +3560,16 @@
       "ns": 0
      }
     ],
-    "Tag": []
+    "Tag": [
+     {
+      "direction": "Input"
+     }
+    ]
    }
   }
  },
  {
-  "id": 71,
+  "id": 61,
   "type": "PipeWire:Interface:Node",
   "version": 3,
   "permissions": [
@@ -3580,14 +3613,14 @@
     "api.alsa.pcm.stream": "capture",
     "audio.channels": 2,
     "audio.position": "[ FL, FR ]",
-    "card.profile.device": 4,
+    "card.profile.device": 7,
     "client.id": 34,
     "clock.quantum-limit": 8192,
     "device.api": "alsa",
     "device.bus": "pci",
     "device.class": "sound",
     "device.icon-name": "audio-card-analog",
-    "device.id": 53,
+    "device.id": 43,
     "device.profile.description": "What U Hear",
     "device.profile.name": "what_u_hear",
     "device.routes": 0,
@@ -3601,9 +3634,9 @@
     "node.name": "alsa_input.pci-0000_06_00.0.what_u_hear",
     "node.nick": "AE-9 What U Hear",
     "node.pause-on-idle": false,
-    "object.id": 71,
-    "object.path": "alsa:acp:AE9:4:capture",
-    "object.serial": 74,
+    "object.id": 61,
+    "object.path": "alsa:acp:AE9:7:capture",
+    "object.serial": 87,
     "port.group": "capture",
     "priority.driver": 1712,
     "priority.session": 1712
@@ -4303,7 +4336,7 @@
   }
  },
  {
-  "id": 72,
+  "id": 62,
   "type": "PipeWire:Interface:Node",
   "version": 3,
   "permissions": [
@@ -4354,7 +4387,7 @@
     "device.bus": "pci",
     "device.class": "sound",
     "device.icon-name": "audio-card-analog",
-    "device.id": 53,
+    "device.id": 43,
     "device.profile.description": "Optical In",
     "device.profile.name": "optical_in",
     "device.routes": 0,
@@ -4368,9 +4401,9 @@
     "node.name": "alsa_input.pci-0000_06_00.0.optical_in",
     "node.nick": "AE-9 Optical In",
     "node.pause-on-idle": false,
-    "object.id": 72,
+    "object.id": 62,
     "object.path": "alsa:acp:AE9:5:capture",
-    "object.serial": 75,
+    "object.serial": 88,
     "port.group": "capture",
     "priority.driver": 500,
     "priority.session": 1728
@@ -5070,7 +5103,7 @@
   }
  },
  {
-  "id": 48,
+  "id": 67,
   "type": "PipeWire:Interface:Port",
   "version": 3,
   "permissions": [
@@ -5087,10 +5120,10 @@
    "props": {
     "audio.channel": "FL",
     "format.dsp": "32 bit float mono audio",
-    "node.id": 67,
-    "object.id": 48,
-    "object.path": "alsa:acp:AE9:0:playback:playback_0",
-    "object.serial": 80,
+    "node.id": 57,
+    "object.id": 67,
+    "object.path": "alsa:acp:AE9:6:playback:playback_0",
+    "object.serial": 93,
     "port.alias": "AE-9 Analog Out:playback_FL",
     "port.direction": "in",
     "port.group": "playback",
@@ -5120,7 +5153,405 @@
      },
      {
       "id": "AsyncBuffers",
+      "size": 16
+     }
+    ],
+    "Format": [],
+    "Buffers": [],
+    "Latency": [
+     {
+      "direction": "Input",
+      "minQuantum": 1.0,
+      "maxQuantum": 1.0,
+      "minRate": 64,
+      "maxRate": 64,
+      "minNs": 0,
+      "maxNs": 0
+     },
+     {
+      "direction": "Output",
+      "minQuantum": 0.0,
+      "maxQuantum": 0.0,
+      "minRate": 0,
+      "maxRate": 0,
+      "minNs": 0,
+      "maxNs": 0
+     }
+    ],
+    "Tag": []
+   }
+  }
+ },
+ {
+  "id": 68,
+  "type": "PipeWire:Interface:Port",
+  "version": 3,
+  "permissions": [
+   "r",
+   "x",
+   "m"
+  ],
+  "info": {
+   "direction": "input",
+   "change-mask": [
+    "props",
+    "params"
+   ],
+   "props": {
+    "audio.channel": "FR",
+    "format.dsp": "32 bit float mono audio",
+    "node.id": 57,
+    "object.id": 68,
+    "object.path": "alsa:acp:AE9:6:playback:playback_1",
+    "object.serial": 94,
+    "port.alias": "AE-9 Analog Out:playback_FR",
+    "port.direction": "in",
+    "port.group": "playback",
+    "port.id": 1,
+    "port.name": "playback_FR",
+    "port.physical": true,
+    "port.terminal": true
+   },
+   "params": {
+    "EnumFormat": [
+     {
+      "mediaType": "audio",
+      "mediaSubtype": "dsp",
+      "format": "F32P"
+     }
+    ],
+    "Meta": [
+     {
+      "type": "Header",
+      "size": 32
+     }
+    ],
+    "IO": [
+     {
+      "id": "Buffers",
       "size": 8
+     },
+     {
+      "id": "AsyncBuffers",
+      "size": 16
+     }
+    ],
+    "Format": [],
+    "Buffers": [],
+    "Latency": [
+     {
+      "direction": "Input",
+      "minQuantum": 1.0,
+      "maxQuantum": 1.0,
+      "minRate": 64,
+      "maxRate": 64,
+      "minNs": 0,
+      "maxNs": 0
+     },
+     {
+      "direction": "Output",
+      "minQuantum": 0.0,
+      "maxQuantum": 0.0,
+      "minRate": 0,
+      "maxRate": 0,
+      "minNs": 0,
+      "maxNs": 0
+     }
+    ],
+    "Tag": []
+   }
+  }
+ },
+ {
+  "id": 69,
+  "type": "PipeWire:Interface:Port",
+  "version": 3,
+  "permissions": [
+   "r",
+   "x",
+   "m"
+  ],
+  "info": {
+   "direction": "output",
+   "change-mask": [
+    "props",
+    "params"
+   ],
+   "props": {
+    "audio.channel": "FL",
+    "format.dsp": "32 bit float mono audio",
+    "node.id": 57,
+    "object.id": 69,
+    "object.path": "alsa:acp:AE9:6:playback:monitor_0",
+    "object.serial": 95,
+    "port.alias": "AE-9 Analog Out:monitor_FL",
+    "port.direction": "out",
+    "port.group": "playback",
+    "port.id": 0,
+    "port.monitor": true,
+    "port.name": "monitor_FL"
+   },
+   "params": {
+    "EnumFormat": [
+     {
+      "mediaType": "audio",
+      "mediaSubtype": "dsp",
+      "format": "F32P"
+     }
+    ],
+    "Meta": [
+     {
+      "type": "Header",
+      "size": 32
+     }
+    ],
+    "IO": [
+     {
+      "id": "Buffers",
+      "size": 8
+     },
+     {
+      "id": "AsyncBuffers",
+      "size": 8
+     }
+    ],
+    "Format": [],
+    "Buffers": [],
+    "Latency": [
+     {
+      "direction": "Input",
+      "minQuantum": 0.0,
+      "maxQuantum": 0.0,
+      "minRate": 0,
+      "maxRate": 0,
+      "minNs": 0,
+      "maxNs": 0
+     },
+     {
+      "direction": "Output",
+      "minQuantum": 0.0,
+      "maxQuantum": 0.0,
+      "minRate": 0,
+      "maxRate": 0,
+      "minNs": 0,
+      "maxNs": 0
+     }
+    ],
+    "Tag": []
+   }
+  }
+ },
+ {
+  "id": 70,
+  "type": "PipeWire:Interface:Port",
+  "version": 3,
+  "permissions": [
+   "r",
+   "x",
+   "m"
+  ],
+  "info": {
+   "direction": "output",
+   "change-mask": [
+    "props",
+    "params"
+   ],
+   "props": {
+    "audio.channel": "FR",
+    "format.dsp": "32 bit float mono audio",
+    "node.id": 57,
+    "object.id": 70,
+    "object.path": "alsa:acp:AE9:6:playback:monitor_1",
+    "object.serial": 96,
+    "port.alias": "AE-9 Analog Out:monitor_FR",
+    "port.direction": "out",
+    "port.group": "playback",
+    "port.id": 1,
+    "port.monitor": true,
+    "port.name": "monitor_FR"
+   },
+   "params": {
+    "EnumFormat": [
+     {
+      "mediaType": "audio",
+      "mediaSubtype": "dsp",
+      "format": "F32P"
+     }
+    ],
+    "Meta": [
+     {
+      "type": "Header",
+      "size": 32
+     }
+    ],
+    "IO": [
+     {
+      "id": "Buffers",
+      "size": 8
+     },
+     {
+      "id": "AsyncBuffers",
+      "size": 8
+     }
+    ],
+    "Format": [],
+    "Buffers": [],
+    "Latency": [
+     {
+      "direction": "Input",
+      "minQuantum": 0.0,
+      "maxQuantum": 0.0,
+      "minRate": 0,
+      "maxRate": 0,
+      "minNs": 0,
+      "maxNs": 0
+     },
+     {
+      "direction": "Output",
+      "minQuantum": 0.0,
+      "maxQuantum": 0.0,
+      "minRate": 0,
+      "maxRate": 0,
+      "minNs": 0,
+      "maxNs": 0
+     }
+    ],
+    "Tag": []
+   }
+  }
+ },
+ {
+  "id": 71,
+  "type": "PipeWire:Interface:Port",
+  "version": 3,
+  "permissions": [
+   "r",
+   "x",
+   "m"
+  ],
+  "info": {
+   "direction": "input",
+   "change-mask": [
+    "props",
+    "params"
+   ],
+   "props": {
+    "audio.channel": "FL",
+    "format.dsp": "32 bit float mono audio",
+    "node.id": 58,
+    "object.id": 71,
+    "object.path": "alsa:acp:AE9:1:playback:playback_0",
+    "object.serial": 97,
+    "port.alias": "AE-9 Optical Out:playback_FL",
+    "port.direction": "in",
+    "port.group": "playback",
+    "port.id": 0,
+    "port.name": "playback_FL",
+    "port.physical": true,
+    "port.terminal": true
+   },
+   "params": {
+    "EnumFormat": [
+     {
+      "mediaType": "audio",
+      "mediaSubtype": "dsp",
+      "format": "F32P"
+     }
+    ],
+    "Meta": [
+     {
+      "type": "Header",
+      "size": 32
+     }
+    ],
+    "IO": [
+     {
+      "id": "Buffers",
+      "size": 8
+     },
+     {
+      "id": "AsyncBuffers",
+      "size": 16
+     }
+    ],
+    "Format": [],
+    "Buffers": [],
+    "Latency": [
+     {
+      "direction": "Input",
+      "minQuantum": 1.0,
+      "maxQuantum": 1.0,
+      "minRate": 0,
+      "maxRate": 0,
+      "minNs": 0,
+      "maxNs": 0
+     },
+     {
+      "direction": "Output",
+      "minQuantum": 0.0,
+      "maxQuantum": 0.0,
+      "minRate": 0,
+      "maxRate": 0,
+      "minNs": 0,
+      "maxNs": 0
+     }
+    ],
+    "Tag": []
+   }
+  }
+ },
+ {
+  "id": 72,
+  "type": "PipeWire:Interface:Port",
+  "version": 3,
+  "permissions": [
+   "r",
+   "x",
+   "m"
+  ],
+  "info": {
+   "direction": "input",
+   "change-mask": [
+    "props",
+    "params"
+   ],
+   "props": {
+    "audio.channel": "FR",
+    "format.dsp": "32 bit float mono audio",
+    "node.id": 58,
+    "object.id": 72,
+    "object.path": "alsa:acp:AE9:1:playback:playback_1",
+    "object.serial": 98,
+    "port.alias": "AE-9 Optical Out:playback_FR",
+    "port.direction": "in",
+    "port.group": "playback",
+    "port.id": 1,
+    "port.name": "playback_FR",
+    "port.physical": true,
+    "port.terminal": true
+   },
+   "params": {
+    "EnumFormat": [
+     {
+      "mediaType": "audio",
+      "mediaSubtype": "dsp",
+      "format": "F32P"
+     }
+    ],
+    "Meta": [
+     {
+      "type": "Header",
+      "size": 32
+     }
+    ],
+    "IO": [
+     {
+      "id": "Buffers",
+      "size": 8
+     },
+     {
+      "id": "AsyncBuffers",
+      "size": 16
      }
     ],
     "Format": [],
@@ -5159,25 +5590,24 @@
    "m"
   ],
   "info": {
-   "direction": "input",
+   "direction": "output",
    "change-mask": [
     "props",
     "params"
    ],
    "props": {
-    "audio.channel": "FR",
+    "audio.channel": "FL",
     "format.dsp": "32 bit float mono audio",
-    "node.id": 67,
+    "node.id": 58,
     "object.id": 73,
-    "object.path": "alsa:acp:AE9:0:playback:playback_1",
-    "object.serial": 81,
-    "port.alias": "AE-9 Analog Out:playback_FR",
-    "port.direction": "in",
+    "object.path": "alsa:acp:AE9:1:playback:monitor_0",
+    "object.serial": 99,
+    "port.alias": "AE-9 Optical Out:monitor_FL",
+    "port.direction": "out",
     "port.group": "playback",
-    "port.id": 1,
-    "port.name": "playback_FR",
-    "port.physical": true,
-    "port.terminal": true
+    "port.id": 0,
+    "port.monitor": true,
+    "port.name": "monitor_FL"
    },
    "params": {
     "EnumFormat": [
@@ -5208,8 +5638,8 @@
     "Latency": [
      {
       "direction": "Input",
-      "minQuantum": 1.0,
-      "maxQuantum": 1.0,
+      "minQuantum": 0.0,
+      "maxQuantum": 0.0,
       "minRate": 0,
       "maxRate": 0,
       "minNs": 0,
@@ -5245,18 +5675,18 @@
     "params"
    ],
    "props": {
-    "audio.channel": "FL",
+    "audio.channel": "FR",
     "format.dsp": "32 bit float mono audio",
-    "node.id": 67,
+    "node.id": 58,
     "object.id": 74,
-    "object.path": "alsa:acp:AE9:0:playback:monitor_0",
-    "object.serial": 82,
-    "port.alias": "AE-9 Analog Out:monitor_FL",
+    "object.path": "alsa:acp:AE9:1:playback:monitor_1",
+    "object.serial": 100,
+    "port.alias": "AE-9 Optical Out:monitor_FR",
     "port.direction": "out",
     "port.group": "playback",
-    "port.id": 0,
+    "port.id": 1,
     "port.monitor": true,
-    "port.name": "monitor_FL"
+    "port.name": "monitor_FR"
    },
    "params": {
     "EnumFormat": [
@@ -5324,18 +5754,19 @@
     "params"
    ],
    "props": {
-    "audio.channel": "FR",
+    "audio.channel": "FL",
     "format.dsp": "32 bit float mono audio",
-    "node.id": 67,
+    "node.id": 59,
     "object.id": 75,
-    "object.path": "alsa:acp:AE9:0:playback:monitor_1",
-    "object.serial": 83,
-    "port.alias": "AE-9 Analog Out:monitor_FR",
+    "object.path": "alsa:acp:AE9:2:capture:capture_0",
+    "object.serial": 101,
+    "port.alias": "AE-9 Head Unit Mic / Aux:capture_FL",
     "port.direction": "out",
-    "port.group": "playback",
-    "port.id": 1,
-    "port.monitor": true,
-    "port.name": "monitor_FR"
+    "port.group": "capture",
+    "port.id": 0,
+    "port.name": "capture_FL",
+    "port.physical": true,
+    "port.terminal": true
    },
    "params": {
     "EnumFormat": [
@@ -5375,10 +5806,10 @@
      },
      {
       "direction": "Output",
-      "minQuantum": 0.0,
-      "maxQuantum": 0.0,
-      "minRate": 0,
-      "maxRate": 0,
+      "minQuantum": 1.0,
+      "maxQuantum": 1.0,
+      "minRate": 32,
+      "maxRate": 32,
       "minNs": 0,
       "maxNs": 0
      }
@@ -5397,23 +5828,23 @@
    "m"
   ],
   "info": {
-   "direction": "input",
+   "direction": "output",
    "change-mask": [
     "props",
     "params"
    ],
    "props": {
-    "audio.channel": "FL",
+    "audio.channel": "FR",
     "format.dsp": "32 bit float mono audio",
-    "node.id": 68,
+    "node.id": 59,
     "object.id": 76,
-    "object.path": "alsa:acp:AE9:1:playback:playback_0",
-    "object.serial": 84,
-    "port.alias": "AE-9 Optical Out:playback_FL",
-    "port.direction": "in",
-    "port.group": "playback",
-    "port.id": 0,
-    "port.name": "playback_FL",
+    "object.path": "alsa:acp:AE9:2:capture:capture_1",
+    "object.serial": 102,
+    "port.alias": "AE-9 Head Unit Mic / Aux:capture_FR",
+    "port.direction": "out",
+    "port.group": "capture",
+    "port.id": 1,
+    "port.name": "capture_FR",
     "port.physical": true,
     "port.terminal": true
    },
@@ -5446,8 +5877,8 @@
     "Latency": [
      {
       "direction": "Input",
-      "minQuantum": 1.0,
-      "maxQuantum": 1.0,
+      "minQuantum": 0.0,
+      "maxQuantum": 0.0,
       "minRate": 0,
       "maxRate": 0,
       "minNs": 0,
@@ -5455,10 +5886,10 @@
      },
      {
       "direction": "Output",
-      "minQuantum": 0.0,
-      "maxQuantum": 0.0,
-      "minRate": 0,
-      "maxRate": 0,
+      "minQuantum": 1.0,
+      "maxQuantum": 1.0,
+      "minRate": 32,
+      "maxRate": 32,
       "minNs": 0,
       "maxNs": 0
      }
@@ -5477,23 +5908,23 @@
    "m"
   ],
   "info": {
-   "direction": "input",
+   "direction": "output",
    "change-mask": [
     "props",
     "params"
    ],
    "props": {
-    "audio.channel": "FR",
+    "audio.channel": "FL",
     "format.dsp": "32 bit float mono audio",
-    "node.id": 68,
+    "node.id": 60,
     "object.id": 77,
-    "object.path": "alsa:acp:AE9:1:playback:playback_1",
-    "object.serial": 85,
-    "port.alias": "AE-9 Optical Out:playback_FR",
-    "port.direction": "in",
-    "port.group": "playback",
-    "port.id": 1,
-    "port.name": "playback_FR",
+    "object.path": "alsa:acp:AE9:3:capture:capture_0",
+    "object.serial": 103,
+    "port.alias": "AE-9 Rear RCA In:capture_FL",
+    "port.direction": "out",
+    "port.group": "capture",
+    "port.id": 0,
+    "port.name": "capture_FL",
     "port.physical": true,
     "port.terminal": true
    },
@@ -5521,13 +5952,34 @@
       "size": 8
      }
     ],
-    "Format": [],
-    "Buffers": [],
+    "Format": [
+     {
+      "mediaType": "audio",
+      "mediaSubtype": "dsp",
+      "format": "F32P"
+     }
+    ],
+    "Buffers": [
+     {
+      "buffers": {
+       "default": 1,
+       "min": 1,
+       "max": 32
+      },
+      "blocks": 1,
+      "size": {
+       "default": 32768,
+       "min": 64,
+       "max": 2147483647
+      },
+      "stride": 4
+     }
+    ],
     "Latency": [
      {
       "direction": "Input",
-      "minQuantum": 1.0,
-      "maxQuantum": 1.0,
+      "minQuantum": 0.0,
+      "maxQuantum": 0.0,
       "minRate": 0,
       "maxRate": 0,
       "minNs": 0,
@@ -5535,15 +5987,19 @@
      },
      {
       "direction": "Output",
-      "minQuantum": 0.0,
-      "maxQuantum": 0.0,
-      "minRate": 0,
-      "maxRate": 0,
+      "minQuantum": 1.0,
+      "maxQuantum": 1.0,
+      "minRate": 32,
+      "maxRate": 32,
       "minNs": 0,
       "maxNs": 0
      }
     ],
-    "Tag": []
+    "Tag": [
+     {
+      "direction": "Input"
+     }
+    ]
    }
   }
  },
@@ -5563,18 +6019,19 @@
     "params"
    ],
    "props": {
-    "audio.channel": "FL",
+    "audio.channel": "FR",
     "format.dsp": "32 bit float mono audio",
-    "node.id": 68,
+    "node.id": 60,
     "object.id": 78,
-    "object.path": "alsa:acp:AE9:1:playback:monitor_0",
-    "object.serial": 86,
-    "port.alias": "AE-9 Optical Out:monitor_FL",
+    "object.path": "alsa:acp:AE9:3:capture:capture_1",
+    "object.serial": 104,
+    "port.alias": "AE-9 Rear RCA In:capture_FR",
     "port.direction": "out",
-    "port.group": "playback",
-    "port.id": 0,
-    "port.monitor": true,
-    "port.name": "monitor_FL"
+    "port.group": "capture",
+    "port.id": 1,
+    "port.name": "capture_FR",
+    "port.physical": true,
+    "port.terminal": true
    },
    "params": {
     "EnumFormat": [
@@ -5600,8 +6057,29 @@
       "size": 8
      }
     ],
-    "Format": [],
-    "Buffers": [],
+    "Format": [
+     {
+      "mediaType": "audio",
+      "mediaSubtype": "dsp",
+      "format": "F32P"
+     }
+    ],
+    "Buffers": [
+     {
+      "buffers": {
+       "default": 1,
+       "min": 1,
+       "max": 32
+      },
+      "blocks": 1,
+      "size": {
+       "default": 32768,
+       "min": 64,
+       "max": 2147483647
+      },
+      "stride": 4
+     }
+    ],
     "Latency": [
      {
       "direction": "Input",
@@ -5614,15 +6092,19 @@
      },
      {
       "direction": "Output",
-      "minQuantum": 0.0,
-      "maxQuantum": 0.0,
-      "minRate": 0,
-      "maxRate": 0,
+      "minQuantum": 1.0,
+      "maxQuantum": 1.0,
+      "minRate": 32,
+      "maxRate": 32,
       "minNs": 0,
       "maxNs": 0
      }
     ],
-    "Tag": []
+    "Tag": [
+     {
+      "direction": "Input"
+     }
+    ]
    }
   }
  },
@@ -5642,18 +6124,19 @@
     "params"
    ],
    "props": {
-    "audio.channel": "FR",
+    "audio.channel": "FL",
     "format.dsp": "32 bit float mono audio",
-    "node.id": 68,
+    "node.id": 61,
     "object.id": 79,
-    "object.path": "alsa:acp:AE9:1:playback:monitor_1",
-    "object.serial": 87,
-    "port.alias": "AE-9 Optical Out:monitor_FR",
+    "object.path": "alsa:acp:AE9:7:capture:capture_0",
+    "object.serial": 105,
+    "port.alias": "AE-9 What U Hear:capture_FL",
     "port.direction": "out",
-    "port.group": "playback",
-    "port.id": 1,
-    "port.monitor": true,
-    "port.name": "monitor_FR"
+    "port.group": "capture",
+    "port.id": 0,
+    "port.name": "capture_FL",
+    "port.physical": true,
+    "port.terminal": true
    },
    "params": {
     "EnumFormat": [
@@ -5693,8 +6176,8 @@
      },
      {
       "direction": "Output",
-      "minQuantum": 0.0,
-      "maxQuantum": 0.0,
+      "minQuantum": 1.0,
+      "maxQuantum": 1.0,
       "minRate": 0,
       "maxRate": 0,
       "minNs": 0,
@@ -5721,17 +6204,17 @@
     "params"
    ],
    "props": {
-    "audio.channel": "FL",
+    "audio.channel": "FR",
     "format.dsp": "32 bit float mono audio",
-    "node.id": 69,
+    "node.id": 61,
     "object.id": 80,
-    "object.path": "alsa:acp:AE9:2:capture:capture_0",
-    "object.serial": 88,
-    "port.alias": "AE-9 Head Unit Mic / Aux:capture_FL",
+    "object.path": "alsa:acp:AE9:7:capture:capture_1",
+    "object.serial": 106,
+    "port.alias": "AE-9 What U Hear:capture_FR",
     "port.direction": "out",
     "port.group": "capture",
-    "port.id": 0,
-    "port.name": "capture_FL",
+    "port.id": 1,
+    "port.name": "capture_FR",
     "port.physical": true,
     "port.terminal": true
    },
@@ -5801,17 +6284,17 @@
     "params"
    ],
    "props": {
-    "audio.channel": "FR",
+    "audio.channel": "FL",
     "format.dsp": "32 bit float mono audio",
-    "node.id": 69,
+    "node.id": 62,
     "object.id": 81,
-    "object.path": "alsa:acp:AE9:2:capture:capture_1",
-    "object.serial": 89,
-    "port.alias": "AE-9 Head Unit Mic / Aux:capture_FR",
+    "object.path": "alsa:acp:AE9:5:capture:capture_0",
+    "object.serial": 107,
+    "port.alias": "AE-9 Optical In:capture_FL",
     "port.direction": "out",
     "port.group": "capture",
-    "port.id": 1,
-    "port.name": "capture_FR",
+    "port.id": 0,
+    "port.name": "capture_FL",
     "port.physical": true,
     "port.terminal": true
    },
@@ -5881,412 +6364,12 @@
     "params"
    ],
    "props": {
-    "audio.channel": "FL",
+    "audio.channel": "FR",
     "format.dsp": "32 bit float mono audio",
-    "node.id": 70,
+    "node.id": 62,
     "object.id": 82,
-    "object.path": "alsa:acp:AE9:3:capture:capture_0",
-    "object.serial": 90,
-    "port.alias": "AE-9 Rear RCA In:capture_FL",
-    "port.direction": "out",
-    "port.group": "capture",
-    "port.id": 0,
-    "port.name": "capture_FL",
-    "port.physical": true,
-    "port.terminal": true
-   },
-   "params": {
-    "EnumFormat": [
-     {
-      "mediaType": "audio",
-      "mediaSubtype": "dsp",
-      "format": "F32P"
-     }
-    ],
-    "Meta": [
-     {
-      "type": "Header",
-      "size": 32
-     }
-    ],
-    "IO": [
-     {
-      "id": "Buffers",
-      "size": 8
-     },
-     {
-      "id": "AsyncBuffers",
-      "size": 8
-     }
-    ],
-    "Format": [],
-    "Buffers": [],
-    "Latency": [
-     {
-      "direction": "Input",
-      "minQuantum": 0.0,
-      "maxQuantum": 0.0,
-      "minRate": 0,
-      "maxRate": 0,
-      "minNs": 0,
-      "maxNs": 0
-     },
-     {
-      "direction": "Output",
-      "minQuantum": 1.0,
-      "maxQuantum": 1.0,
-      "minRate": 0,
-      "maxRate": 0,
-      "minNs": 0,
-      "maxNs": 0
-     }
-    ],
-    "Tag": []
-   }
-  }
- },
- {
-  "id": 83,
-  "type": "PipeWire:Interface:Port",
-  "version": 3,
-  "permissions": [
-   "r",
-   "x",
-   "m"
-  ],
-  "info": {
-   "direction": "output",
-   "change-mask": [
-    "props",
-    "params"
-   ],
-   "props": {
-    "audio.channel": "FR",
-    "format.dsp": "32 bit float mono audio",
-    "node.id": 70,
-    "object.id": 83,
-    "object.path": "alsa:acp:AE9:3:capture:capture_1",
-    "object.serial": 91,
-    "port.alias": "AE-9 Rear RCA In:capture_FR",
-    "port.direction": "out",
-    "port.group": "capture",
-    "port.id": 1,
-    "port.name": "capture_FR",
-    "port.physical": true,
-    "port.terminal": true
-   },
-   "params": {
-    "EnumFormat": [
-     {
-      "mediaType": "audio",
-      "mediaSubtype": "dsp",
-      "format": "F32P"
-     }
-    ],
-    "Meta": [
-     {
-      "type": "Header",
-      "size": 32
-     }
-    ],
-    "IO": [
-     {
-      "id": "Buffers",
-      "size": 8
-     },
-     {
-      "id": "AsyncBuffers",
-      "size": 8
-     }
-    ],
-    "Format": [],
-    "Buffers": [],
-    "Latency": [
-     {
-      "direction": "Input",
-      "minQuantum": 0.0,
-      "maxQuantum": 0.0,
-      "minRate": 0,
-      "maxRate": 0,
-      "minNs": 0,
-      "maxNs": 0
-     },
-     {
-      "direction": "Output",
-      "minQuantum": 1.0,
-      "maxQuantum": 1.0,
-      "minRate": 0,
-      "maxRate": 0,
-      "minNs": 0,
-      "maxNs": 0
-     }
-    ],
-    "Tag": []
-   }
-  }
- },
- {
-  "id": 84,
-  "type": "PipeWire:Interface:Port",
-  "version": 3,
-  "permissions": [
-   "r",
-   "x",
-   "m"
-  ],
-  "info": {
-   "direction": "output",
-   "change-mask": [
-    "props",
-    "params"
-   ],
-   "props": {
-    "audio.channel": "FL",
-    "format.dsp": "32 bit float mono audio",
-    "node.id": 71,
-    "object.id": 84,
-    "object.path": "alsa:acp:AE9:4:capture:capture_0",
-    "object.serial": 92,
-    "port.alias": "AE-9 What U Hear:capture_FL",
-    "port.direction": "out",
-    "port.group": "capture",
-    "port.id": 0,
-    "port.name": "capture_FL",
-    "port.physical": true,
-    "port.terminal": true
-   },
-   "params": {
-    "EnumFormat": [
-     {
-      "mediaType": "audio",
-      "mediaSubtype": "dsp",
-      "format": "F32P"
-     }
-    ],
-    "Meta": [
-     {
-      "type": "Header",
-      "size": 32
-     }
-    ],
-    "IO": [
-     {
-      "id": "Buffers",
-      "size": 8
-     },
-     {
-      "id": "AsyncBuffers",
-      "size": 8
-     }
-    ],
-    "Format": [],
-    "Buffers": [],
-    "Latency": [
-     {
-      "direction": "Input",
-      "minQuantum": 0.0,
-      "maxQuantum": 0.0,
-      "minRate": 0,
-      "maxRate": 0,
-      "minNs": 0,
-      "maxNs": 0
-     },
-     {
-      "direction": "Output",
-      "minQuantum": 1.0,
-      "maxQuantum": 1.0,
-      "minRate": 0,
-      "maxRate": 0,
-      "minNs": 0,
-      "maxNs": 0
-     }
-    ],
-    "Tag": []
-   }
-  }
- },
- {
-  "id": 85,
-  "type": "PipeWire:Interface:Port",
-  "version": 3,
-  "permissions": [
-   "r",
-   "x",
-   "m"
-  ],
-  "info": {
-   "direction": "output",
-   "change-mask": [
-    "props",
-    "params"
-   ],
-   "props": {
-    "audio.channel": "FR",
-    "format.dsp": "32 bit float mono audio",
-    "node.id": 71,
-    "object.id": 85,
-    "object.path": "alsa:acp:AE9:4:capture:capture_1",
-    "object.serial": 93,
-    "port.alias": "AE-9 What U Hear:capture_FR",
-    "port.direction": "out",
-    "port.group": "capture",
-    "port.id": 1,
-    "port.name": "capture_FR",
-    "port.physical": true,
-    "port.terminal": true
-   },
-   "params": {
-    "EnumFormat": [
-     {
-      "mediaType": "audio",
-      "mediaSubtype": "dsp",
-      "format": "F32P"
-     }
-    ],
-    "Meta": [
-     {
-      "type": "Header",
-      "size": 32
-     }
-    ],
-    "IO": [
-     {
-      "id": "Buffers",
-      "size": 8
-     },
-     {
-      "id": "AsyncBuffers",
-      "size": 8
-     }
-    ],
-    "Format": [],
-    "Buffers": [],
-    "Latency": [
-     {
-      "direction": "Input",
-      "minQuantum": 0.0,
-      "maxQuantum": 0.0,
-      "minRate": 0,
-      "maxRate": 0,
-      "minNs": 0,
-      "maxNs": 0
-     },
-     {
-      "direction": "Output",
-      "minQuantum": 1.0,
-      "maxQuantum": 1.0,
-      "minRate": 0,
-      "maxRate": 0,
-      "minNs": 0,
-      "maxNs": 0
-     }
-    ],
-    "Tag": []
-   }
-  }
- },
- {
-  "id": 86,
-  "type": "PipeWire:Interface:Port",
-  "version": 3,
-  "permissions": [
-   "r",
-   "x",
-   "m"
-  ],
-  "info": {
-   "direction": "output",
-   "change-mask": [
-    "props",
-    "params"
-   ],
-   "props": {
-    "audio.channel": "FL",
-    "format.dsp": "32 bit float mono audio",
-    "node.id": 72,
-    "object.id": 86,
-    "object.path": "alsa:acp:AE9:5:capture:capture_0",
-    "object.serial": 94,
-    "port.alias": "AE-9 Optical In:capture_FL",
-    "port.direction": "out",
-    "port.group": "capture",
-    "port.id": 0,
-    "port.name": "capture_FL",
-    "port.physical": true,
-    "port.terminal": true
-   },
-   "params": {
-    "EnumFormat": [
-     {
-      "mediaType": "audio",
-      "mediaSubtype": "dsp",
-      "format": "F32P"
-     }
-    ],
-    "Meta": [
-     {
-      "type": "Header",
-      "size": 32
-     }
-    ],
-    "IO": [
-     {
-      "id": "Buffers",
-      "size": 8
-     },
-     {
-      "id": "AsyncBuffers",
-      "size": 8
-     }
-    ],
-    "Format": [],
-    "Buffers": [],
-    "Latency": [
-     {
-      "direction": "Input",
-      "minQuantum": 0.0,
-      "maxQuantum": 0.0,
-      "minRate": 0,
-      "maxRate": 0,
-      "minNs": 0,
-      "maxNs": 0
-     },
-     {
-      "direction": "Output",
-      "minQuantum": 1.0,
-      "maxQuantum": 1.0,
-      "minRate": 0,
-      "maxRate": 0,
-      "minNs": 0,
-      "maxNs": 0
-     }
-    ],
-    "Tag": []
-   }
-  }
- },
- {
-  "id": 87,
-  "type": "PipeWire:Interface:Port",
-  "version": 3,
-  "permissions": [
-   "r",
-   "x",
-   "m"
-  ],
-  "info": {
-   "direction": "output",
-   "change-mask": [
-    "props",
-    "params"
-   ],
-   "props": {
-    "audio.channel": "FR",
-    "format.dsp": "32 bit float mono audio",
-    "node.id": 72,
-    "object.id": 87,
     "object.path": "alsa:acp:AE9:5:capture:capture_1",
-    "object.serial": 95,
+    "object.serial": 108,
     "port.alias": "AE-9 Optical In:capture_FR",
     "port.direction": "out",
     "port.group": "capture",
