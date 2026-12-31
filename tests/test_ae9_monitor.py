@@ -480,13 +480,10 @@ class Driver0122(MonitorTest):
 
     def test_stopped_notice_names_the_installed_reload(self):
         """ae-reload from driver 0.15.1 (ae9-reload stays as a link), ae9-reload before."""
-        from sbae9kit import boards
         for installed, name in (({"ae-reload", "ae9-reload"}, "ae-reload"), ({"ae9-reload"}, "ae9-reload")):
-            with mock.patch.object(boards.shutil, "which",
-                                   lambda n, i=installed: f"/usr/bin/{n}" if n in i else None):
-                self.assertIn(f"Reload the driver with: {name} (in a terminal)", monitor.stopped_notice())
-        with mock.patch.object(boards.shutil, "which", lambda name: None):
-            self.assertIn("SbAe9-SBC shows the steps", monitor.stopped_notice())
+            which = lambda n, i=installed: f"/usr/bin/{n}" if n in i else None  # noqa: E731
+            self.assertIn(f"Reload the driver with: {name} (in a terminal)", monitor.stopped_notice(which))
+        self.assertIn("SbAe9-SBC shows the steps", monitor.stopped_notice(lambda name: None))
 
     def test_driver_health(self):
         lbl = self.view.health_lbl

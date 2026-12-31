@@ -144,8 +144,9 @@ def card_taps(card=None):
 
 def card_waiting():
     """(model key, state) for an AE-7 / AE-5 the driver doesn't run (the
-    kit's waiting(): "kernel", "parked", "unbound"), or None. The AE-5 only
-    with a driver that can run it (its ae5 option, 0.15.0+)."""
+    kit's waiting(): "kernel", "parked", "unbound", and from kit 0.9.2
+    "firmware"), or None. The AE-5 only with a driver that can run it (its
+    ae5 option, 0.15.0+)."""
     state = ae9.ae7_waiting()
     if state:
         return "ae7", state
@@ -335,37 +336,37 @@ class SilenceDetector:
             self.on_change()
 
 
-def stopped_notice():
+def stopped_notice(which=None):
     """What to do once the card stopped answering: the driver's reload command
     by its installed name (ae-reload from driver 0.15.1, ae9-reload from
-    0.12.9), else the steps SbAe9-SBC shows."""
-    if ae9.driver_tool("reload"):
+    0.12.9), else the steps SbAe9-SBC shows. which: shutil.which by default."""
+    if ae9.driver_tool("reload", which):
         return (f"The {core.card_short()} stopped answering. AudioMon has let go of the card. Reload the "
-                f"driver with: {ae9.tool_name('reload')} (in a terminal), or power the PC off.")
+                f"driver with: {ae9.tool_name('reload', which)} (in a terminal), or power the PC off.")
     return (f"The {core.card_short()} stopped answering. AudioMon has let go of the card so the driver can be "
             "reloaded: reload the driver or power the PC off (SbAe9-SBC shows the steps).")
 
 
-def ae7_notice(waiting):
+def ae7_notice(waiting, which=None):
     """What to do about an AE-7 the driver doesn't run (ae9.ae7_waiting()):
     the kit's sentence and command (by the installed name: ae-ae7-enable from
     driver 0.15.1), shared with SbAe9-SBC."""
-    return waiting_notice("ae7", waiting)
+    return waiting_notice("ae7", waiting, which)
 
 
-def waiting_notice(key, state):
+def waiting_notice(key, state, which=None):
     """What to do about an AE-7 / AE-5 the driver doesn't run (card_waiting()):
     the kit's sentence and command by the installed name, shared with
     SbAe9-SBC. The AE-5 also says AudioMon meters it only on SbAe9-Drv (the
     kernel's driver runs it well), and where the command comes from when it
-    isn't installed."""
-    sentence, command, reboot = ae9.waiting_info(key, state)
+    isn't installed. which: shutil.which by default."""
+    sentence, command, reboot = ae9.waiting_info(key, state, which)
     _, short, name = waiting_card(key)
     text = f"{name} found. {sentence}"
     if key == "ae5" and state == "kernel":
         text += f" AudioMon meters the {short} only on SbAe9-Drv."
     text += f" Run in a terminal: {command}" + (", then reboot." if reboot else ".")
-    if key == "ae5" and not ae9.driver_tool(key + "-enable"):
+    if key == "ae5" and state == "kernel" and not ae9.driver_tool(key + "-enable", which):
         text += " (The command comes with SbAe9-Drv 0.15.0 or later: its package, or scripts/ in its source.)"
     return text
 

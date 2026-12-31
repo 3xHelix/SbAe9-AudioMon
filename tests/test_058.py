@@ -206,8 +206,7 @@ class AE5Waiting(unittest.TestCase):
         self.assertIsNone(monitor.card_waiting())
 
     def test_notice_names_the_card_and_where_the_command_comes_from(self):
-        with mock.patch.object(boards.shutil, "which", no_tools):
-            text = monitor.waiting_notice("ae5", "kernel")
+        text = monitor.waiting_notice("ae5", "kernel", which=no_tools)
         self.assertTrue(text.startswith("Sound BlasterX AE-5 Plus found. "
                                         "The AE-5 is on the kernel's own driver"), text)
         self.assertIn("AudioMon meters the AE-5 Plus only on SbAe9-Drv.", text)
@@ -215,8 +214,7 @@ class AE5Waiting(unittest.TestCase):
         self.assertIn("comes with SbAe9-Drv 0.15.0 or later", text)
 
     def test_installed_command_by_its_name(self):
-        with mock.patch.object(boards.shutil, "which", lambda n: f"/usr/bin/{n}"):
-            text = monitor.waiting_notice("ae5", "kernel")
+        text = monitor.waiting_notice("ae5", "kernel", which=lambda n: f"/usr/bin/{n}")
         self.assertTrue(text.endswith("Run in a terminal: sudo ae-ae5-enable, then reboot."), text)
 
     def test_meters_named_for_the_card(self):
@@ -235,7 +233,7 @@ class AE5NoticeShown(MonitorTest):
     cards = (AE5_PLUS_CA0132,)
 
     def setUp(self):
-        with mock.patch.object(boards.shutil, "which", no_tools), \
+        with support.kit_which(no_tools), \
                 mock.patch.dict(support.DRIVER_STATE, clear=True):
             super().setUp()
 

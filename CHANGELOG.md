@@ -5,6 +5,31 @@ Blaster AE-9. A debugging companion to
 [SbAe9-Drv](https://github.com/3xHelix/SbAe9-Drv) and
 [SbAe9-SBC](https://github.com/3xHelix/SbAe9-SBC).
 
+## 0.5.9 (unreleased)
+
+### Fixed
+
+- The AE-5's "where the command comes from" note (when `ae-ae5-enable`
+  isn't installed) now shows only when its support is off, not next to
+  another command, such as driver 0.15.2's firmware step (kit 0.9.2's
+  "firmware" state, coming).
+
+### Tests
+
+- A real PipeWire restart on the kit's fake: every id changes, the meters'
+  nodes and links go, and the app stream comes back by itself. AudioMon
+  rewires the same meters to the new ids, once each, and links nothing else.
+  The test harness starts a meter's capture again as `pw-record` does.
+- The notices take `which=` for the driver's commands, and tests that
+  answered `shutil.which` or `subprocess.run` for the whole process now
+  answer them in the kit's module only (`support.kit_which`,
+  `support.kit_run`).
+
+### Changed (kit)
+
+- SbAe9-Kit 0.9.1: PCM and DSD helpers, the fake PipeWire's `restart()`,
+  and a stricter fake card. Nothing AudioMon reads changes.
+
 ## 0.5.8 (2026-12-27)
 
 For driver 0.15.1.

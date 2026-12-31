@@ -35,9 +35,9 @@ class ReadCardModel(unittest.TestCase):
 
     def run_amixer(self, stdout, returncode=0):
         result = SimpleNamespace(stdout=stdout, returncode=returncode)
-        with mock.patch.object(ae9.boards.subprocess, "run", return_value=result) as run:
+        with support.kit_run(return_value=result) as sp:
             value = self.read(2)
-        return value, run.call_args[0][0]
+        return value, sp.run.call_args[0][0]
 
     def test_reads_the_one_item(self):
         value, cmd = self.run_amixer(CGET)
@@ -48,9 +48,9 @@ class ReadCardModel(unittest.TestCase):
         self.assertIsNone(self.run_amixer("amixer: Cannot find the given element from control hw:2\n", 1)[0])
 
     def test_no_amixer(self):
-        with mock.patch.object(ae9.boards.subprocess, "run", side_effect=FileNotFoundError):
+        with support.kit_run(side_effect=FileNotFoundError):
             self.assertIsNone(self.read(2))
-        with mock.patch.object(ae9.boards.subprocess, "run", side_effect=subprocess.TimeoutExpired("amixer", 3)):
+        with support.kit_run(side_effect=subprocess.TimeoutExpired("amixer", 3)):
             self.assertIsNone(self.read(2))
 
 
@@ -115,17 +115,16 @@ class AE7Waiting(unittest.TestCase):
 
     def test_notices_name_the_installed_command(self):
         """ae-ae7-enable from driver 0.15.1, ae9-ae7-enable before."""
-        from sbae9kit import boards
-        with mock.patch.object(boards.shutil, "which", lambda n: f"/usr/bin/{n}"):
-            self.assertTrue(monitor.ae7_notice("kernel").endswith(
-                "Run in a terminal: sudo ae-ae7-enable, then reboot."))
-            self.assertTrue(monitor.ae7_notice("unbound").endswith(
-                "Run in a terminal: ae-ae7-enable --status."))
+        def installed(n):
+            return f"/usr/bin/{n}"
+        self.assertTrue(monitor.ae7_notice("kernel", installed).endswith(
+            "Run in a terminal: sudo ae-ae7-enable, then reboot."))
+        self.assertTrue(monitor.ae7_notice("unbound", installed).endswith(
+            "Run in a terminal: ae-ae7-enable --status."))
 
     def test_notices(self):
-        from sbae9kit import boards
-        with mock.patch.object(boards.shutil, "which", lambda n: None):    # an older driver
-            kernel, parked, unbound = (monitor.ae7_notice(w) for w in ("kernel", "parked", "unbound"))
+        kernel, parked, unbound = (monitor.ae7_notice(w, lambda n: None)     # an older driver
+                                   for w in ("kernel", "parked", "unbound"))
         self.assertTrue(kernel.endswith("Run in a terminal: sudo ae9-ae7-enable, then reboot."))
         self.assertIn("parked", parked)
         self.assertIn("ASMedia bridge, most from 2022 on", parked)
@@ -142,9 +141,8 @@ class AE7NoticeShown(MonitorTest):
 
     def setUp(self):
         # found by AE7Waiting's PCI ids; with no card of ours, no controls to follow
-        from sbae9kit import boards
         with mock.patch.object(ae9, "ae7_waiting", return_value="kernel"), \
-                mock.patch.object(boards.shutil, "which", lambda n: None), \
+                support.kit_which(lambda n: None), \
                 mock.patch.dict(support.DRIVER_STATE, clear=True):     # an older driver's names
             super().setUp()
 
