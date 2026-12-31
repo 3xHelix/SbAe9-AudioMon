@@ -635,6 +635,33 @@ AE5_WAITING = {
     "unbound": ("Enabling the AE-5's experimental support isn't finished: no driver "
                 "runs the card.", AE5_STATUS, False),
 }
+# The opt-in is on but Creative's DSP firmware isn't installed (kit 0.9.2;
+# driver 0.15.2 checks it before taking the card): an AE-5, or an AE-7 behind
+# a Tsi381 bridge, stays on the kernel's driver; an AE-7 behind an ASMedia
+# bridge stays marked for this driver, which refuses it, so no driver runs it.
+# Both images, in creative-ae9/ under one of FIRMWARE_DIRS, from Creative's
+# own installer (the driver's README: sudo ae-get-firmware <installer .exe>).
+OPT_IN_FILES = {key: (f"etc/modprobe.d/{key}-override.conf",
+                      f"etc/udev/rules.d/00-{key}-override.rules") for key in ("ae7", "ae5")}
+FIRMWARE_DIRS = ("lib/firmware", "lib/firmware/updates", "etc/firmware")
+FIRMWARE_FILES = ("creative-ae9/ctefx-desktop.bin", "creative-ae9/ctefx-ae9-overlay.bin")
+FIRMWARE_INSTALLER = "<Creative's AE-9 installer .exe>"
+# The images from before ae-get-firmware 0.10.1, in the firmware root, by
+# their AE-9 sizes (the AE-5/AE-7 file in linux-firmware has the same name).
+# The driver takes these, but the opt-in's hand-over looks only in
+# creative-ae9/: plain `sudo ae-ae7-enable` (0.15.2: also --migrate) copies
+# them there; then reboot. SBAE9, 2026-12-30
+OLD_FIRMWARE = (("lib/firmware/ctefx-desktop.bin", 655436),
+                ("lib/firmware/ctefx-ae9-overlay.bin", 432))
+FIRMWARE_COMMAND = f"sudo ae9-get-firmware {FIRMWARE_INSTALLER}"   # then reboot
+AE7_WAITING["firmware"] = (
+    "The driver's AE-7 support is on, but its DSP firmware isn't installed: until "
+    "it is, the kernel's own driver runs the card (on AE-7s with an ASMedia "
+    "bridge, no driver does).", FIRMWARE_COMMAND, True)
+AE5_WAITING["firmware"] = (
+    "The driver's AE-5 support is on, but its DSP firmware isn't installed: until "
+    "it is, the kernel's own driver runs the card.", FIRMWARE_COMMAND, True)
+
 # waiting(key)'s words and commands, by model key
 WAITING = {"ae7": AE7_WAITING, "ae5": AE5_WAITING}
 
@@ -687,12 +714,46 @@ def status_command(key, which=None):
     return f"{tool_name(key + '-enable', which)} --status"
 
 
-def waiting_info(key, state, which=None):
+def firmware_command(which=None):
+    """The command that installs the DSP firmware, by the installed name:
+    "sudo ae-get-firmware <Creative's AE-9 installer .exe>" (then reboot)."""
+    return f"sudo {tool_name('get-firmware', which)} {FIRMWARE_INSTALLER}"
+
+
+def old_firmware(root=None):
+    """True if both images are in the old place (OLD_FIRMWARE, by size)."""
+    root = ROOT if root is None else root
+    try:
+        return all(os.path.getsize(os.path.join(root, f)) == size for f, size in OLD_FIRMWARE)
+    except OSError:
+        return False
+
+
+def waiting_info(key, state, which=None, root=None):
     """WAITING[key][state] with its command by the installed name: (what's
-    going on, the command to offer, whether a reboot follows)."""
+    going on, the command to offer, whether a reboot follows). "firmware":
+    the opt-in command if the images are only in the old place (it copies
+    them into creative-ae9/), else firmware_command()."""
     text, command, reboot = WAITING[key][state]
-    command = enable_command(key, which) if reboot else status_command(key, which)
+    if state == "firmware":
+        command = enable_command(key, which) if old_firmware(root) else firmware_command(which)
+    else:
+        command = enable_command(key, which) if reboot else status_command(key, which)
     return text, command, reboot
+
+
+def firmware_missing(root=None):
+    """True if either DSP image is in none of FIRMWARE_DIRS (kit 0.9.2)."""
+    root = ROOT if root is None else root
+    return not all(any(os.path.isfile(os.path.join(root, d, f)) for d in FIRMWARE_DIRS)
+                   for f in FIRMWARE_FILES)
+
+
+def opted_in(key, root=None):
+    """True if model `key`'s opt-in files are installed (ae-ae7-enable /
+    ae-ae5-enable ran)."""
+    root = ROOT if root is None else root
+    return any(os.path.exists(os.path.join(root, f)) for f in OPT_IN_FILES[key])
 
 
 def _opt_in(key):
@@ -712,6 +773,9 @@ def waiting(key, root=None):
         "kernel"   on another driver (the kernel's snd_hda_intel): support off
         "parked"   on no driver, and a park file is there (the AE-7 only)
         "unbound"  on no driver, no park file: enabling isn't finished
+        "firmware" the opt-in is on but the DSP firmware isn't installed, so
+                   the kernel's driver or no driver has it (kit 0.9.2; driver
+                   0.15.2 waits for it)
         None       no such card, or this driver runs it
     Words and commands: WAITING[key][state]. Kit 0.7.3; ae7_waiting() is
     waiting("ae7")."""
@@ -732,6 +796,8 @@ def waiting(key, root=None):
         drv = _pci_driver(d)
         if drv == DRIVER:
             continue
+        if opted_in(key, root) and firmware_missing(root):
+            return "firmware"
         if drv:
             return "kernel"
         if any(os.path.exists(os.path.join(root, f)) for f in _PARK_FILES[key]):

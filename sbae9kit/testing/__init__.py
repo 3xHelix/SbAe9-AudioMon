@@ -29,6 +29,8 @@ graph and ALSA mixer built from snapshots of the real card (tools/snapshot_card.
                sbae9kit.mixer, as mixer does)
     ae5        the AE-5 / AE-5 Plus on our driver (0.15.0): FakeAe5Mixer, its
                PipeWire objects, card_info (from an AE-5 Plus, kit 0.7.3)
+    ae7        the AE-7 on our driver (0.15.1): FakeAe7Mixer, its PipeWire
+               objects, card_info (from a real AE-7, kit 0.9.2)
     mixer      FakeMixer, the card's ALSA controls (control apps only; it
                imports sbae9kit.mixer, so listen-only apps don't import it)
 
@@ -266,6 +268,22 @@ def fake_ae7_pci(root, driver=None, parked=False, slot="0000:07:00.0", point=Tru
     if point:
         boards.ROOT = root
     return dev
+
+
+def fake_opt_in(root, key, on=True, firmware=True):
+    """Under `root`: model `key`'s ("ae7", "ae5") opt-in file if `on`, and
+    the DSP firmware (both images in lib/firmware/creative-ae9/) if
+    `firmware`, for boards.waiting()'s "firmware" state (kit 0.9.2)."""
+    from .. import boards
+    for rel, want in ((boards.OPT_IN_FILES[key][0], on),
+                      *((os.path.join(boards.FIRMWARE_DIRS[0], f), firmware)
+                        for f in boards.FIRMWARE_FILES)):
+        path = os.path.join(root, rel)
+        if want:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            open(path, "w").close()
+        elif os.path.exists(path):
+            os.remove(path)
 
 
 _REAL_READ_CARD_MODEL = []

@@ -22,6 +22,8 @@ from .boards import (  # noqa: F401
     ae7_waiting, ca0132_identify, card_id, card_models, current, detect_cards, driver_tool,
     enable_command, find_card, find_cards, identify, our_card_numbers, refresh, status_command,
     tool_name, waiting, waiting_info,
+    FIRMWARE_COMMAND, FIRMWARE_DIRS, FIRMWARE_FILES, OPT_IN_FILES, firmware_command,
+    firmware_missing, old_firmware, opted_in,
 )
 
 

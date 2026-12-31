@@ -539,12 +539,16 @@ class FakeLinker:
         nothing queued to wait for."""
 
 
-def make_fake_capture(pw, channel_maps, rate=48000, app_name=None):
+def make_fake_capture(pw, channel_maps, rate=48000, app_name=None, reconnect=True):
     """A stand-in for a pw-record capture class: Capture(node_name, label,
     channels, passive=False) with take() -> (peak, sumsq, frames, last_data)
     per channel and stop(). Levels come from whatever is linked into it (a
     sine at that peak). `pw` is a FakePipeWire or a function returning one;
-    `channel_maps` maps a channel count to its channel names."""
+    `channel_maps` maps a channel count to its channel names. `reconnect`
+    (kit 0.9.2): after FakePipeWire.restart() the next take() makes the
+    capture node again, with a new id (.nid), as a real pw-record capture
+    that restarts turns up as a new node; False: it stays gone. .reconnects
+    counts them."""
     import numpy as np
 
     def graph():
@@ -558,9 +562,18 @@ def make_fake_capture(pw, channel_maps, rate=48000, app_name=None):
             self._last = time.monotonic()
             self._names = list(channel_maps[channels])
             self._pw = graph()
-            self.nid = self._pw.capture_node(node_name, label, self._names, passive, app_name)
+            self._stopped = False
+            self.reconnects = 0
+            self.nid = self._connect()
+
+        def _connect(self):
+            return self._pw.capture_node(self.node_name, self.label, self._names,
+                                         self.passive, app_name)
 
         def take(self):
+            if reconnect and not self._stopped and self.nid not in self._pw.objects:
+                self.nid = self._connect()
+                self.reconnects += 1
             now = time.monotonic()
             frames = int((now - self._last) * rate)
             self._last = now
@@ -573,6 +586,7 @@ def make_fake_capture(pw, channel_maps, rate=48000, app_name=None):
             return amp, (amp ** 2) / 2 * frames, frames, self.last_data
 
         def stop(self):
+            self._stopped = True
             self._pw.drop_node(self.nid)
 
     return FakeCapture
