@@ -5,7 +5,7 @@ Blaster AE-9. A debugging companion to
 [SbAe9-Drv](https://github.com/3xHelix/SbAe9-Drv) and
 [SbAe9-SBC](https://github.com/3xHelix/SbAe9-SBC).
 
-## 0.5.9 (unreleased)
+## 0.5.9 (2026-12-30)
 
 For driver 0.15.2.
 
@@ -21,6 +21,7 @@ For driver 0.15.2.
 
 - The AE-7 Optical Out tooltip: silent while Direct Mode plays 44.1 or
   88.2 kHz only before driver 0.15.2, which keeps it playing.
+- README: pairs with driver 0.15.2 (released), with the firmware notice.
 
 ### Fixed
 

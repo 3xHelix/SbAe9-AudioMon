@@ -13,7 +13,7 @@ changes your audio: it only adds its own meter links and reads the driver's
 controls.
 
 This release pairs with
-[SbAe9-Drv v0.15.1](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.15.1) and its
+[SbAe9-Drv v0.15.2](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.15.2) and its
 command names (`ae-reload`, `ae-ae7-enable`...; the older `ae9-*` names
 still work, and AudioMon names whichever is installed). It
 also runs on an AE-7, whose driver support is experimental (see
@@ -501,6 +501,15 @@ ae-ae7-enable --status     # if the notice says enabling isn't finished
 
 (`ae9-ae7-enable` before driver 0.15.1. The notice names whichever is installed.)
 
+From driver 0.15.2 the hand-over also waits for the DSP firmware: with the
+support on but the firmware not installed, the card stays on the kernel's
+driver (on AE-7s with an ASMedia bridge, on none), and the notice says so
+and gives the firmware command instead:
+
+```sh
+sudo ae-get-firmware <Creative's AE-9 installer .exe>    # then reboot
+```
+
 With the support off, the driver's tools usually **park** the AE-7 (driver
 0.13.0): no driver takes it, on purpose, because the kernel's own driver can
 hang the PC at boot on AE-7s with an ASMedia PCIe bridge. AudioMon tells a
@@ -514,7 +523,9 @@ On an AE-7 the window, the meters, their hover text and the debug log say
 driver 0.14.0 the AE-7 has an optical out too (44.1-96 kHz), and AudioMon
 adds its Optical Out meter. On driver 0.14.0 that jack is silent while it
 idles; from 0.14.1 it follows the AE-7's Optical Out Mirror switch, as on
-the AE-9. The AE-7 has no optical in, rear RCA in or head unit. The
+the AE-9. Before driver 0.15.2 it goes silent while Direct Mode plays
+44.1 or 88.2 kHz; 0.15.2 keeps it playing. The AE-7 has no optical in, rear
+RCA in or head unit. The
 driver's `docs/AE7.md` has the rest.
 
 Driver 0.14.2 adds native DSD64 on the AE-7, off unless you turn it on
@@ -534,6 +545,8 @@ The driver runs the AE-5 and AE-5 Plus only when you turn it on
 kernel's own driver, which runs it well, and AudioMon doesn't meter it: it
 shows a notice naming the card and that command (and where the command
 comes from when it isn't installed), with the AE-5's four meters waiting.
+With the support on but the DSP firmware not installed (driver 0.15.2), the
+notice gives the firmware command instead, as for the AE-7.
 
 On an AE-5 Plus the window, the settings, the meters, their hover text and
 the debug log say "AE-5 Plus" (a plain AE-5: "AE-5"), and you get four
@@ -572,6 +585,7 @@ everything, use the latest
 | The AE-7's native DSD64 (opt-in, `ae7_dsd=1`), named in the Let-idle note and on the status line | [0.14.2](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.14.2) |
 | The AE-5 and AE-5 Plus (experimental) | [0.15.0](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.15.0) |
 | The `ae-*` command names (`ae-reload`, `ae-ae7-enable`...), named when installed; `ae9-*` before; the AE-7 / AE-5 router slots read from a debug dump | [0.15.1](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.15.1) |
+| The AE-7 / AE-5 firmware notice (support on, DSP firmware missing); the AE-7's optical out kept playing in Direct Mode at 44.1 / 88.2 kHz | [0.15.2](https://github.com/3xHelix/SbAe9-Drv/releases/tag/v0.15.2) |
 
 </details>
 
