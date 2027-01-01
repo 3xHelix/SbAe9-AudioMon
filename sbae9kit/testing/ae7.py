@@ -28,6 +28,9 @@ Gain, Multipurpose Input Select (Microphone / Line-In), Line-In and Noise
 Reduction Capture Volume and four "Card ... Plugged" jacks. "Head Unit
 Output" is here too: it picks Speakers / Headphones on the card itself.
 Headphone virtualization can't be turned off (hp_virt_off=False), as the AE-5.
+Driver 0.15.3 (kit 0.10.0): nothing greyed (FakeMixer greys=False, the
+default), but SBX stays locked in Direct Mode (sbx_lock=True); greys=True for
+0.15.2 and earlier. No control changes from 0.15.1 to 0.15.3.
 
 PipeWire's ranges (EnumFormat): Analog Out and Optical Out 44.1-96 kHz,
 What U Hear 44.1-48; Mic-in shows a fixed 48 kHz. The driver's own lists
@@ -84,6 +87,7 @@ def __getattr__(name):
 
         def __init__(self, idx=0, **kw):
             kw.setdefault("hp_virt_off", False)   # the AE-7 can't turn it off
+            kw.setdefault("sbx_lock", True)       # still locked in Direct Mode on 0.15.3
             super().__init__(idx, spec=controls(), **kw)
 
     globals()["FakeAe7Mixer"] = FakeAe7Mixer

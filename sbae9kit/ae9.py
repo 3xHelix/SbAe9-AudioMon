@@ -315,6 +315,44 @@ def card_present(card_id=None):
     return os.path.isdir(boards.proc_path(card_id or boards.card_id()))
 
 
+# --- ae-full-dump's files (kit 0.10.0) -----------------------------------------
+# Driver 0.15.3 writes dumps to ~/ae-dumps/ (it was ~/ae9-dumps/), named by the
+# model: ae9- / ae7- / ae5-dump-<YYYYmmdd-HHMMSS>.txt, and with --report a
+# folder <m>-report-<stamp>/ and <m>-report-<stamp>.tar.gz (the one to attach
+# to an issue). For one release it makes ~/ae9-dumps a link to ae-dumps when
+# nothing has that name, and leaves a real ~/ae9-dumps (older dumps) alone.
+# Until 0.15.2 every name began ae9-. So look in both, ae-dumps first.
+DUMP_DIRS = ("ae-dumps", "ae9-dumps")
+_DUMP_RE = re.compile(r"^ae[579]-(dump-\d{8}-\d{6}\.txt|report-\d{8}-\d{6}\.tar\.gz)$")
+
+
+def dump_dirs(home=None):
+    """The dump folders that exist, ae-dumps first, each once (the
+    ae9-dumps link to ae-dumps counts as ae-dumps)."""
+    home = os.path.expanduser("~") if home is None else home
+    out, seen = [], set()
+    for name in DUMP_DIRS:
+        d = os.path.join(home, name)
+        real = os.path.realpath(d)
+        if os.path.isdir(d) and real not in seen:
+            seen.add(real)
+            out.append(d)
+    return out
+
+
+def dump_files(home=None, reports=False):
+    """The driver's dumps, newest first (by the stamp in the name):
+    ae[579]-dump-*.txt, or with `reports` the ae[579]-report-*.tar.gz
+    archives. Paths, from dump_dirs()."""
+    want = "report-" if reports else "dump-"
+    found = []
+    for d in dump_dirs(home):
+        for name in os.listdir(d):
+            if _DUMP_RE.match(name) and name[4:].startswith(want):
+                found.append((name[4:], os.path.join(d, name)))
+    return [p for _, p in sorted(found, reverse=True)]
+
+
 # --- ae9-reload's notice (driver 0.12.13+) ---------------------------------------
 # While ae9-reload reloads the driver it writes its own PID ($$, as the desktop
 # user) to /run/user/<uid>/ae9-reload, so every app holding the card lets go of

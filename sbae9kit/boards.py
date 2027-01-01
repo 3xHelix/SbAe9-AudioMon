@@ -671,7 +671,8 @@ WAITING = {"ae7": AE7_WAITING, "ae5": AE5_WAITING}
 # names stay as links to the new ones until 0.16.0 at the earliest. Look for
 # the new name first, then the old, so an app works with every driver. Not
 # renamed: the reload notice file (ae9.RELOAD_NOTICE), the optical lock files,
-# ~/ae9-dumps, the AE9_* variables and the module name. The constants above
+# ~/ae9-dumps (to 0.15.2; 0.15.3 writes ~/ae-dumps: ae9.dump_dirs()), the
+# AE9_* variables and the module name. The constants above
 # (AE7_ENABLE, ...) keep the old names, which work on every driver to 0.15.x.
 TOOL_PREFIXES = ("ae-", "ae9-")   # new first
 LEGACY_TOOL_PREFIX = "ae9-"       # the name to show when neither is installed

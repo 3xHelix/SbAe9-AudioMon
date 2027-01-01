@@ -39,6 +39,13 @@ def load_controls(name=CONTROLS):
 # from driver 0.14.0 (both boards' EQ_ALONE), Scout Mode off (`eq_alone`).
 # The rest are inactive: greyed out, writes kept for later. SBX itself is locked
 # while Direct Mode is on: a write is refused and the value snaps back.
+# Driver 0.15.3 (kit 0.10.0, the default: greys=False) greys nothing: alsactl
+# store wrote greyed controls as inactive and restore skipped them, so effects
+# saved in Direct Mode were lost at each reboot. Every control stays active and
+# an app works out what's heard itself (EQ heard: Direct Mode off and SBX on or
+# Scout Mode off). The AE-9 then keeps an SBX write in Direct Mode (nothing is
+# sent until Direct Mode goes off; sbx_lock=False); the AE-7 and AE-5 keep the
+# lock (sbx_lock=True). greys=True: the drivers before 0.15.3.
 ANSWERING = "Card Answering"
 DIRECT = "Direct Mode Switch"
 SBX = "SBX Switch"
@@ -123,7 +130,7 @@ class FakeMixer:
     last = None
 
     def __init__(self, idx=0, spec=None, driver_rules=None, live=True, eq_alone=True,
-                 hp_virt_off=True):
+                 hp_virt_off=True, greys=False, sbx_lock=None):
         """`live`: the whole card as the driver has it today (LIVE_CONTROLS),
         the default from kit 0.6.0; False for the 0.6.8 snapshot (CONTROLS).
         `driver_rules`:
@@ -133,11 +140,19 @@ class FakeMixer:
         EQ works with SBX off unless Scout Mode is on (driver 0.14.0 on);
         False for the older rule (EQ only with SBX on). `hp_virt_off`: the
         board can turn Headphone Virtualization off (the AE-9); False for the
-        AE-5 and AE-7, where it stays on (kit 0.9.1)."""
+        AE-5 and AE-7, where it stays on (kit 0.9.1). `greys` (kit 0.10.0):
+        True for the drivers before 0.15.3, which grey the DSP controls out
+        by Direct Mode / SBX / Scout Mode; False (the default, driver 0.15.3)
+        leaves every control active, the snapshot's flags too. `sbx_lock`: SBX
+        is refused in Direct Mode (snaps back); None: as `greys` (the AE-9:
+        locked before 0.15.3, kept from 0.15.3); FakeAe5Mixer / FakeAe7Mixer
+        pass True."""
         self.card_index = idx
         self.driver_rules = live if driver_rules is None else driver_rules
         self.eq_alone = eq_alone
         self.hp_virt_off = hp_virt_off
+        self.greys = bool(greys)
+        self.sbx_lock = self.greys if sbx_lock is None else bool(sbx_lock)
         self._scout_saved = None   # what Scout Mode on put aside (kit 0.9.1)
         # values: {name: value} of the controls in .controls; extra_values:
         # {numid: value} of the others that share a name (see mixer.by_name)
@@ -155,6 +170,10 @@ class FakeMixer:
             if s.get("db"):                 # [min_db, step_db, mute]: db_scale() (kit 0.7.7)
                 self.db[c.numid] = alsa.DbScale(*s["db"])
         self.controls = alsa.by_name(self.by_numid.values())
+        if self.driver_rules and not self.greys:     # driver 0.15.3: nothing greyed
+            for c in self.by_numid.values():
+                if dsp_stage(c.name):
+                    c.inactive = False
         for s, c in zip(specs, self.by_numid.values()):
             if self.controls[c.name] is c:
                 self.values[c.name] = s["value"]
@@ -255,7 +274,8 @@ class FakeMixer:
     def _put(self, name, value):
         """A write that reached the driver: its rules, then the value."""
         c = self.controls[name]
-        if self.driver_rules and name == SBX and self._direct() and bool(value) != bool(self.values[name]):
+        if (self.driver_rules and self.sbx_lock and name == SBX and self._direct()
+                and bool(value) != bool(self.values[name])):
             self._event(c.numid, alsa.EVENT_MASK_VALUE)   # locked: refused, mixers snap back
             return
         if self.driver_rules and name == HP_VIRT and not self.hp_virt_off:
@@ -463,10 +483,7 @@ class FakeMixer:
     def apply_driver_rules(self):
         """Set every gated control's inactive flag from Direct Mode and SBX, as
         the driver does; an INFO event for each one that changes."""
-        sbx_ok = not self._direct()
-        fx_ok = sbx_ok and bool(self.values.get(SBX, False))
-        ok = {"sbx": sbx_ok, "effects": fx_ok,
-              "eq": fx_ok or (sbx_ok and self.eq_alone and not self.values.get(SCOUT, False))}
+        ok = self.heard() if self.greys else {"sbx": True, "effects": True, "eq": True}
         for c in sorted(self.controls.values(), key=lambda c: c.numid):
             stage = dsp_stage(c.name)
             if stage is None:
@@ -475,6 +492,14 @@ class FakeMixer:
             if c.inactive != inactive:
                 c.inactive = inactive
                 self._event(c.numid, alsa.EVENT_MASK_INFO)
+
+    def heard(self):
+        """Which DSP stages are in the path now, by the driver's rule (above),
+        whether or not the driver greys the rest: {"sbx", "effects", "eq"}."""
+        sbx_ok = not self._direct()
+        fx_ok = sbx_ok and bool(self.values.get(SBX, False))
+        return {"sbx": sbx_ok, "effects": fx_ok,
+                "eq": fx_ok or (sbx_ok and self.eq_alone and not self.values.get(SCOUT, False))}
 
     def dsp_mode(self, sbx=None):
         """Direct Mode off, from outside (head unit, alsamixer), and optionally
@@ -485,8 +510,8 @@ class FakeMixer:
 
     def direct_mode(self, sbx=None):
         """Direct Mode on, from outside, with SBX set first if `sbx` is given
-        (SBX is locked once Direct Mode is on): the DSP controls grey out as on
-        the real card. The snapshot holds whatever mode the card was in, so a
+        (SBX is locked once Direct Mode is on, before 0.15.3 and on the AE-7 / AE-5):
+        the DSP controls grey out with greys=True, as drivers before 0.15.3 do. The snapshot holds whatever mode the card was in, so a
         test that needs a mode sets it with this or dsp_mode()."""
         if sbx is not None:
             self.external(DIRECT, False)

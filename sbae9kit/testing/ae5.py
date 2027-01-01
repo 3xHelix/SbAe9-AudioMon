@@ -103,7 +103,12 @@ LED_OPTION = "ae5_led"   # boards.MODELS["ae5"].features["lighting_option"]
 
 # driver= "0.15.0": the AE-5 as the released 0.15.0 has it (rc1's controls and
 # options), for an app's test of a card without 0.15.1's inputs
-DRIVERS = ("0.15.0", "0.15.1")
+DRIVERS = ("0.15.0", "0.15.1", "0.15.3")   # 0.15.2: as 0.15.1
+DRIVER = "0.15.3"      # the default (kit 0.10.0)
+# 0.15.3: ae5_led defaults to 1, so the LED controls are there unless
+# ae5_led=0; nothing greyed (FakeMixer greys=False), SBX still locked in
+# Direct Mode. The same controls as 0.15.1 otherwise.
+LED_DEFAULT_FROM = "0.15.3"
 NEW_IN_0_15_1 = ("Multipurpose Input Select", "Line-In Capture Volume",
                  "Front Panel Headphone Plugged")
 RENAMED_IN_0_15_1 = {"Card Headphone Plugged": "Card Headphone Headset-out Plugged"}
@@ -111,20 +116,26 @@ OPTIONS_NEW_IN_0_15_1 = ("ae5_led", "ae5_led_global", "dac_lock_wait_ms", "dac_s
 
 
 def _driver(driver, led):
+    """The led flag for `driver`: None means the driver's default (on from
+    0.15.3, off before)."""
     if driver not in DRIVERS:
         raise ValueError(f"driver {driver!r}: one of {DRIVERS}")
+    if led is None:
+        led = driver == LED_DEFAULT_FROM
     if led and driver == "0.15.0":
         raise ValueError("the LEDs are new in driver 0.15.1")
+    return led
 
 
-def controls(plus=True, led=False, driver="0.15.1"):
+def controls(plus=True, led=None, driver=DRIVER):
     """The control specs (FakeMixer's spec=). `plus`: Card Model reads
     "Sound BlasterX AE-5 Plus" (the snapshot's card), else "... AE-5".
-    `led`: the driver loaded with ae5_led=1 (LED_CONTROLS added).
-    `driver`: "0.15.0" for the released 0.15.0's 76 (no 0.15.1 inputs, the
-    old jack name)."""
+    `led`: the driver loaded with ae5_led=1 (LED_CONTROLS added); None: the
+    driver's default (on from 0.15.3, kit 0.10.0). `driver`: "0.15.3" (the
+    default), "0.15.1" (0.15.2 is the same), or "0.15.0" for the released
+    0.15.0's 76 (no 0.15.1 inputs, the old jack name)."""
     from .mixer import load_controls
-    _driver(driver, led)
+    led = _driver(driver, led)
     specs = load_controls(CONTROLS)
     if driver == "0.15.0":
         specs = [s for s in specs if s["name"] not in NEW_IN_0_15_1]
@@ -143,17 +154,20 @@ def controls(plus=True, led=False, driver="0.15.1"):
 RELEASE_SHA256 = "0750c93714662655d614669af7f12547dda5142d20bea29d7ea4c0c9b49cde35"   # 0.15.1's module
 
 
-def card_info(led=False, driver="0.15.1"):
+def card_info(led=None, driver=DRIVER):
     """The snapshot's driver facts: {"card_id", "driver", "longname",
     "version", "srcversion", "params", "pcms", "build"}. `led`: ae5_led=1
-    (params "ae5_led" "Y", else "N"). `driver`: "0.15.0": its version and
-    its 24 options (srcversion None: not recorded)."""
-    _driver(driver, led)
+    (params "ae5_led" "Y", else "N"; None: the driver's default). `driver`:
+    "0.15.3": its version (srcversion None: not recorded); "0.15.0": its
+    version and its 24 options (srcversion None)."""
+    led = _driver(driver, led)
     info = _load("ae5_card.json")
     params = dict(info["params"], ae5_led="Y" if led else "N", ae5_led_global="31")
     if driver == "0.15.0":
         params = {k: v for k, v in params.items() if k not in OPTIONS_NEW_IN_0_15_1}
         info.update(version="0.15.0", srcversion=None, build="0.15.0")
+    elif driver == "0.15.3":
+        info.update(version="0.15.3", srcversion=None, build="0.15.3 (0.15.1's snapshot, 0.15.3's defaults)")
     info["params"] = dict(sorted(params.items()))
     return info
 
@@ -168,8 +182,10 @@ def __getattr__(name):
         """FakeMixer with the AE-5's controls (CONTROLS). `plus`, `led`,
         `driver`: as controls()."""
 
-        def __init__(self, idx=0, plus=True, led=False, driver="0.15.1", **kw):
+        def __init__(self, idx=0, plus=True, led=None, driver=DRIVER, **kw):
             kw.setdefault("hp_virt_off", False)   # the AE-5 can't turn it off (kit 0.9.1)
+            kw.setdefault("sbx_lock", True)       # still locked in Direct Mode on 0.15.3
+            kw.setdefault("greys", driver != "0.15.3")   # 0.15.3 greys nothing (kit 0.10.0)
             super().__init__(idx, spec=controls(plus, led, driver), **kw)
 
     globals()["FakeAe5Mixer"] = FakeAe5Mixer
